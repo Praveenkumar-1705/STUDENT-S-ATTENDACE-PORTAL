@@ -118,7 +118,7 @@ function StudentDashboard() {
         />
       )}
       {activeNav === 'profile' && (
-        <StudentProfileSection student={student} />
+        <StudentProfileSection student={student} onProfileUpdated={reload} />
       )}
       {activeNav === 'attendance-overview' && (
         <StudentAttendanceOverviewSection

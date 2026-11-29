@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -7,7 +8,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Badge, Card, Table } from '../../../components/ui';
+import { Badge, Button, Card, LoadingState, Table } from '../../../components/ui';
+import { exportToCsv } from '../../../utils/csvExport';
 
 function getStatusVariant(statusLabel) {
   if (statusLabel === 'Eligible') return 'success';
@@ -109,11 +111,35 @@ function StudentSubjectAttendanceSection({ subjects = [], loading }) {
       <Card
         title="Subject-wise Attendance Breakdown"
         subtitle="Conducted classes exclude approved leave and cancelled sessions per university policy"
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={Download}
+            disabled={subjects.length === 0}
+            onClick={() =>
+              exportToCsv(
+                'my-subject-attendance',
+                [
+                  { header: 'Subject Code', accessor: (r) => r.subjectCode },
+                  { header: 'Subject Name', accessor: (r) => r.subjectName },
+                  { header: 'Conducted (Eligible)', accessor: (r) => r.eligibleClasses },
+                  { header: 'Attended', accessor: (r) => r.attendedCount },
+                  { header: 'Absent', accessor: (r) => r.absentCount },
+                  { header: 'Approved Leave', accessor: (r) => r.approvedLeaveCount },
+                  { header: 'Attendance %', accessor: (r) => `${r.percentage}%` },
+                  { header: 'Status', accessor: (r) => r.statusLabel },
+                ],
+                subjects
+              )
+            }
+          >
+            Export CSV
+          </Button>
+        }
       >
         {loading ? (
-          <p className="py-10 text-center text-sm text-slate-500">
-            Loading subject breakdown...
-          </p>
+          <LoadingState rows={4} label="Loading subject breakdown..." />
         ) : (
           <Table
             columns={columns}

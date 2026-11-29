@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Badge, Card, Select, Table } from '../../../components/ui';
+import { Download } from 'lucide-react';
+import { Badge, Button, Card, LoadingState, Select, Table } from '../../../components/ui';
+import { exportToCsv } from '../../../utils/csvExport';
 
 const INTERNAL_TYPES = new Set([
   'Mid-1',
@@ -109,6 +111,40 @@ function StudentMarksSection({
           ? 'Mid-term exams, assignments, lab internals, and quizzes (read-only)'
           : 'Published examination scores and pass standing (read-only)'
       }
+      action={
+        <Button
+          variant="outline"
+          size="sm"
+          leftIcon={Download}
+          disabled={scopedMarks.length === 0}
+          onClick={() =>
+            exportToCsv(
+              isInternal ? 'my-internal-marks' : 'my-examination-results',
+              [
+                { header: 'Subject Code', accessor: (r) => r.subject?.subjectCode || '' },
+                { header: 'Subject Name', accessor: (r) => r.subject?.subjectName || '' },
+                { header: 'Examination', accessor: (r) => r.examinationType },
+                { header: 'Marks Obtained', accessor: (r) => r.marksObtained },
+                { header: 'Maximum Marks', accessor: (r) => r.maxMarks },
+                {
+                  header: 'Percentage',
+                  accessor: (r) =>
+                    r.maxMarks > 0
+                      ? `${Number(((r.marksObtained / r.maxMarks) * 100).toFixed(2))}%`
+                      : '0%',
+                },
+                {
+                  header: 'Examination Date',
+                  accessor: (r) => new Date(r.createdAt).toLocaleDateString(),
+                },
+              ],
+              scopedMarks
+            )
+          }
+        >
+          Export CSV
+        </Button>
+      }
     >
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
@@ -126,9 +162,7 @@ function StudentMarksSection({
       </div>
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-slate-500">
-          Loading marks records...
-        </p>
+        <LoadingState rows={4} label="Loading marks records..." />
       ) : (
         <Table
           columns={columns}

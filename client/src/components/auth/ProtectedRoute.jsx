@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
+import { LoadingState } from '../ui';
 
 /**
  * Client-side route guard for UX redirection (all security checks are enforced on the backend).
@@ -9,11 +10,7 @@ function ProtectedRoute({ allowedRoles = [], children }) {
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-alabaster text-sm font-medium text-oxford">
-        Verifying session...
-      </div>
-    );
+    return <LoadingState fullScreen label="Verifying portal session..." />;
   }
 
   if (!isAuthenticated) {

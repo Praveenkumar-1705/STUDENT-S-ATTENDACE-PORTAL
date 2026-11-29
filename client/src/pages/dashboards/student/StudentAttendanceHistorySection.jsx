@@ -1,15 +1,19 @@
 import { useCallback, useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 import {
   AlertBanner,
   Badge,
+  Button,
   Card,
   Input,
+  LoadingState,
   Pagination,
   Select,
   Table,
 } from '../../../components/ui';
 import useAsyncFetch from '../../../hooks/useAsyncFetch';
 import { fetchMyAttendanceHistory } from '../../../services/studentService';
+import { exportToCsv } from '../../../utils/csvExport';
 
 const STATUS_BADGE = {
   Present: 'success',
@@ -102,6 +106,31 @@ function StudentAttendanceHistorySection({ subjects = [] }) {
       <Card
         title="My Attendance History"
         subtitle="Session-by-session attendance records (read-only)"
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={Download}
+            disabled={records.length === 0}
+            onClick={() =>
+              exportToCsv(
+                'my-attendance-history',
+                [
+                  { header: 'Date', accessor: (r) => new Date(r.date).toLocaleDateString() },
+                  { header: 'Session', accessor: (r) => r.session },
+                  { header: 'Subject Code', accessor: (r) => r.subject?.subjectCode || '' },
+                  { header: 'Subject Name', accessor: (r) => r.subject?.subjectName || '' },
+                  { header: 'Faculty', accessor: (r) => r.staff?.user?.name || '' },
+                  { header: 'Status', accessor: (r) => r.status },
+                  { header: 'Remarks', accessor: (r) => r.remarks || '' },
+                ],
+                records
+              )
+            }
+          >
+            Export CSV
+          </Button>
+        }
       >
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Select
@@ -145,9 +174,7 @@ function StudentAttendanceHistorySection({ subjects = [] }) {
         </div>
 
         {loading ? (
-          <p className="py-10 text-center text-sm text-slate-500">
-            Loading your attendance records...
-          </p>
+          <LoadingState rows={5} label="Loading your attendance records..." />
         ) : (
           <>
             <Table

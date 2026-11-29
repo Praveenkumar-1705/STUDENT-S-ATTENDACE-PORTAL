@@ -76,6 +76,24 @@ const getMe = asyncHandler(async (req, res) => {
   });
 });
 
+const updateMe = asyncHandler(async (req, res) => {
+  const updated = await User.findByIdAndUpdate(
+    req.user._id,
+    { name: req.body.name.trim() },
+    { returnDocument: 'after', runValidators: true }
+  );
+
+  const profile = await getRoleProfile(updated);
+
+  return sendSuccess(res, {
+    message: 'Profile updated successfully',
+    data: {
+      user: sanitizeUser(updated),
+      profile,
+    },
+  });
+});
+
 const changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   const user = await User.findById(req.user._id).select('+password');
@@ -133,6 +151,7 @@ module.exports = {
   login,
   logout,
   getMe,
+  updateMe,
   changePassword,
   forgotPassword,
   resetPassword,

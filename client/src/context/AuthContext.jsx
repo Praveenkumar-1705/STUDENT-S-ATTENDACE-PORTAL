@@ -5,6 +5,7 @@ import {
   getCurrentUser,
   loginRequest,
   logoutRequest,
+  updateMyProfile,
 } from '../services/authService';
 import { AuthContext } from './useAuth';
 
@@ -73,6 +74,13 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const updateProfileName = async (name) => {
+    const res = await updateMyProfile({ name });
+    setUser(res.user);
+    if (res.profile !== undefined) setProfile(res.profile);
+    return res;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -84,6 +92,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         login,
         logout,
+        updateProfileName,
       }}
     >
       {children}

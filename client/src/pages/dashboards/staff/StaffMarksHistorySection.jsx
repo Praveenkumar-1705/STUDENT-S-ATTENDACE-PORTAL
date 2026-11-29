@@ -1,22 +1,25 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Edit2 } from 'lucide-react';
+import { Download, Edit2 } from 'lucide-react';
 import {
   AlertBanner,
   Badge,
   Button,
   Card,
   Input,
+  LoadingState,
   Modal,
   Pagination,
   Select,
   Table,
 } from '../../../components/ui';
+import { useToast } from '../../../context/useToast';
 import useAsyncFetch from '../../../hooks/useAsyncFetch';
 import { getApiErrorMessage } from '../../../services/adminService';
 import {
   fetchStaffMarksHistory,
   updateMarkRecord,
 } from '../../../services/staffService';
+import { exportToCsv } from '../../../utils/csvExport';
 
 const EXAM_OPTIONS = [
   'Mid-1',
@@ -31,6 +34,7 @@ const EXAM_OPTIONS = [
  * Staff Marks History with filtering, pagination, and authorized score updates.
  */
 function StaffMarksHistorySection({ assignments = [] }) {
+  const { showToast } = useToast();
   const [filters, setFilters] = useState({
     subject: '',
     examinationType: '',
@@ -199,7 +203,32 @@ function StaffMarksHistorySection({ assignments = [] }) {
 
       <Card
         title="Marks History"
-        subtitle="Review and update submitted examination scores for your subjects"
+        subtitle="Review, update, and export submitted examination scores for your subjects"
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={Download}
+            disabled={marks.length === 0}
+            onClick={() => {
+              exportToCsv(
+                'staff-marks-report',
+                [
+                  { header: 'Roll Number', accessor: (r) => r.student?.rollNumber || '' },
+                  { header: 'Student Name', accessor: (r) => r.student?.user?.name || '' },
+                  { header: 'Subject Code', accessor: (r) => r.subject?.subjectCode || '' },
+                  { header: 'Examination', accessor: (r) => r.examinationType },
+                  { header: 'Marks Obtained', accessor: (r) => r.marksObtained },
+                  { header: 'Max Marks', accessor: (r) => r.maxMarks },
+                ],
+                marks
+              );
+              showToast({ type: 'success', message: 'Marks history exported to CSV.' });
+            }}
+          >
+            Export CSV
+          </Button>
+        }
       >
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
@@ -225,9 +254,7 @@ function StaffMarksHistorySection({ assignments = [] }) {
         </div>
 
         {loading ? (
-          <p className="py-10 text-center text-sm text-slate-500">
-            Loading marks history...
-          </p>
+          <LoadingState rows={5} label="Loading marks history..." />
         ) : (
           <>
             <Table

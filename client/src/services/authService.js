@@ -20,6 +20,11 @@ export async function getCurrentUser() {
   return data.data;
 }
 
+export async function updateMyProfile({ name }) {
+  const { data } = await api.patch('/auth/me', { name });
+  return data.data;
+}
+
 export async function forgotPasswordRequest(identifier) {
   const { data } = await api.post('/auth/forgot-password', { identifier });
   return data;

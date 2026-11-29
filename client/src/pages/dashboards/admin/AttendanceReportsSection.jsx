@@ -1,26 +1,34 @@
 import { useCallback, useState } from 'react';
+import { Download } from 'lucide-react';
 import {
   AlertBanner,
   Badge,
+  Button,
   Card,
   Input,
+  LoadingState,
   Pagination,
   Select,
   Table,
 } from '../../../components/ui';
+import { useToast } from '../../../context/useToast';
 import useAsyncFetch from '../../../hooks/useAsyncFetch';
 import { fetchAttendanceReports } from '../../../services/adminService';
+import { exportToCsv } from '../../../utils/csvExport';
 
 const STATUS_BADGE = {
   Present: 'success',
   Late: 'warning',
   Absent: 'danger',
+  'Approved Leave': 'navy',
+  Cancelled: 'neutral',
 };
 
 /**
- * Admin Attendance Reports view querying live /api/attendance logs with filters & pagination.
+ * Admin Attendance Reports view querying live /api/attendance logs with filters, pagination, and CSV export.
  */
 function AttendanceReportsSection({ subjectOptions = [], classOptions = [] }) {
+  const { showToast } = useToast();
   const [filters, setFilters] = useState({
     subject: '',
     class: '',
@@ -50,6 +58,26 @@ function AttendanceReportsSection({ subjectOptions = [], classOptions = [] }) {
   );
   const records = res?.data || [];
   const pagination = res?.meta?.pagination || null;
+
+  const handleExportCsv = () => {
+    const exported = exportToCsv(
+      'admin-attendance-report',
+      [
+        { header: 'Date', accessor: (r) => new Date(r.date).toLocaleDateString() },
+        { header: 'Session', accessor: (r) => r.session },
+        { header: 'Roll Number', accessor: (r) => r.student?.rollNumber || '' },
+        { header: 'Student Name', accessor: (r) => r.student?.user?.name || '' },
+        { header: 'Subject Code', accessor: (r) => r.subject?.subjectCode || '' },
+        { header: 'Subject Name', accessor: (r) => r.subject?.subjectName || '' },
+        { header: 'Marked By', accessor: (r) => r.staff?.user?.name || '' },
+        { header: 'Status', accessor: (r) => r.status },
+      ],
+      records
+    );
+    if (exported) {
+      showToast({ type: 'success', message: 'Attendance report exported to CSV.' });
+    }
+  };
 
   const columns = [
     {
@@ -96,6 +124,17 @@ function AttendanceReportsSection({ subjectOptions = [], classOptions = [] }) {
       <Card
         title="Attendance Reports"
         subtitle="Audit campus-wide attendance logs across subjects, classes, and dates"
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={Download}
+            disabled={records.length === 0}
+            onClick={handleExportCsv}
+          >
+            Export CSV
+          </Button>
+        }
       >
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Select
@@ -120,6 +159,8 @@ function AttendanceReportsSection({ subjectOptions = [], classOptions = [] }) {
               { value: 'Present', label: 'Present' },
               { value: 'Absent', label: 'Absent' },
               { value: 'Late', label: 'Late' },
+              { value: 'Approved Leave', label: 'Approved Leave' },
+              { value: 'Cancelled', label: 'Cancelled' },
             ]}
             value={filters.status}
             onChange={(e) =>
@@ -145,9 +186,7 @@ function AttendanceReportsSection({ subjectOptions = [], classOptions = [] }) {
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-sm text-slate-500">
-            Loading attendance reports...
-          </div>
+          <LoadingState rows={5} label="Loading attendance reports..." />
         ) : (
           <>
             <Table

@@ -531,6 +531,14 @@ describe("Vignan's Students Portal — Phase 10 Backend Integration & Security S
       expect(dash.body.data.attendance.overall.eligibleClasses).toBe(1);
       expect(dash.body.data.attendance.overall.approvedLeaveCount).toBe(1);
       expect(dash.body.data.attendance.overall.overallPercentage).toBe(100);
+
+      const updateName = await request(app)
+        .patch('/api/auth/me')
+        .set('Authorization', `Bearer ${ctx.studentToken}`)
+        .send({ name: 'Vitest Student Self Updated', role: 'admin' });
+      expect(updateName.status).toBe(200);
+      expect(updateName.body.data.user.name).toBe('Vitest Student Self Updated');
+      expect(updateName.body.data.user.role).toBe('student');
     });
 
     it('blocks student IDOR attempts and attendance/marks modifications (403)', async () => {

@@ -1,16 +1,18 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Edit2 } from 'lucide-react';
+import { Download, Edit2 } from 'lucide-react';
 import {
   AlertBanner,
   Badge,
   Button,
   Card,
   Input,
+  LoadingState,
   Modal,
   Pagination,
   Select,
   Table,
 } from '../../../components/ui';
+import { useToast } from '../../../context/useToast';
 import useAsyncFetch from '../../../hooks/useAsyncFetch';
 import { getApiErrorMessage } from '../../../services/adminService';
 import {
@@ -18,6 +20,7 @@ import {
   fetchStaffAttendanceReports,
   updateAttendanceRecord,
 } from '../../../services/staffService';
+import { exportToCsv } from '../../../utils/csvExport';
 
 const STATUS_BADGE = {
   Present: 'success',
@@ -32,6 +35,7 @@ const STATUS_BADGE = {
  * (Daily, Subject-wise, Class-wise, and Student-wise).
  */
 function StaffAttendanceHistorySection({ assignments = [] }) {
+  const { showToast } = useToast();
   const [viewMode, setViewMode] = useState('history'); // history | reports
   const [reportTab, setReportTab] = useState('daily'); // daily | subject | class | student
 
@@ -221,26 +225,72 @@ function StaffAttendanceHistorySection({ assignments = [] }) {
 
       <Card
         title="Attendance History & Reports"
-        subtitle="Inspect submitted logs, apply authorized corrections, and analyze attendance percentages"
+        subtitle="Inspect submitted logs, apply authorized corrections, and export attendance percentages"
         action={
-          <div className="inline-flex rounded-xl border border-slate-200 bg-alabaster p-1">
-            {[
-              { id: 'history', label: 'Session Logs' },
-              { id: 'reports', label: 'Calculated Reports' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setViewMode(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  viewMode === tab.id
-                    ? 'bg-oxford text-gold shadow-xs'
-                    : 'text-slate-600 hover:text-oxford'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={Download}
+              disabled={viewMode === 'history' && records.length === 0}
+              onClick={() => {
+                if (viewMode === 'history') {
+                  exportToCsv(
+                    'staff-attendance-logs',
+                    [
+                      { header: 'Date', accessor: (r) => new Date(r.date).toLocaleDateString() },
+                      { header: 'Session', accessor: (r) => r.session },
+                      { header: 'Roll No', accessor: (r) => r.student?.rollNumber || '' },
+                      { header: 'Student', accessor: (r) => r.student?.user?.name || '' },
+                      { header: 'Subject', accessor: (r) => r.subject?.subjectCode || '' },
+                      { header: 'Status', accessor: (r) => r.status },
+                      { header: 'Remarks', accessor: (r) => r.remarks || '' },
+                    ],
+                    records
+                  );
+                } else {
+                  const rows = reportsData?.studentWise || [];
+                  if (rows.length === 0) return;
+                  exportToCsv(
+                    'staff-student-attendance-summary',
+                    [
+                      { header: 'Roll No', accessor: (r) => r.rollNumber },
+                      { header: 'Student', accessor: (r) => r.name },
+                      { header: 'Year', accessor: (r) => r.year },
+                      { header: 'Section', accessor: (r) => r.section },
+                      { header: 'Total Sessions', accessor: (r) => r.total },
+                      { header: 'Present', accessor: (r) => r.present },
+                      { header: 'Late', accessor: (r) => r.late },
+                      { header: 'Absent', accessor: (r) => r.absent },
+                      { header: 'Attendance %', accessor: (r) => `${r.percentage}%` },
+                    ],
+                    rows
+                  );
+                }
+                showToast({ type: 'success', message: 'Attendance CSV exported.' });
+              }}
+            >
+              Export CSV
+            </Button>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-alabaster p-1">
+              {[
+                { id: 'history', label: 'Session Logs' },
+                { id: 'reports', label: 'Calculated Reports' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setViewMode(tab.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    viewMode === tab.id
+                      ? 'bg-oxford text-gold shadow-xs'
+                      : 'text-slate-600 hover:text-oxford'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
         }
       >
@@ -298,9 +348,7 @@ function StaffAttendanceHistorySection({ assignments = [] }) {
 
         {viewMode === 'history' ? (
           loadingHistory ? (
-            <p className="py-10 text-center text-sm text-slate-500">
-              Loading attendance logs...
-            </p>
+            <LoadingState rows={5} label="Loading attendance logs..." />
           ) : (
             <>
               <Table

@@ -1,11 +1,14 @@
+import EmptyState from './EmptyState';
+
 /**
- * Responsive data table supporting custom cell renderers and empty state messaging.
+ * Responsive data table supporting custom cell renderers and meaningful empty states.
  */
 function Table({
   columns = [],
   data = [],
   rowKey = 'id',
   emptyMessage = 'No records available.',
+  emptyDescription = '',
   className = '',
 }) {
   return (
@@ -26,11 +29,12 @@ function Table({
         <tbody className="divide-y divide-slate-100 bg-white">
           {data.length === 0 ? (
             <tr>
-              <td
-                colSpan={columns.length || 1}
-                className="px-4 py-8 text-center text-sm text-slate-500"
-              >
-                {emptyMessage}
+              <td colSpan={columns.length || 1} className="p-4">
+                <EmptyState
+                  compact
+                  title={emptyMessage}
+                  description={emptyDescription}
+                />
               </td>
             </tr>
           ) : (

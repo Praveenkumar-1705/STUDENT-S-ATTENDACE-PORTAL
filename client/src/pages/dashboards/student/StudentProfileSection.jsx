@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { Lock, Save, ShieldCheck, User } from 'lucide-react';
 import {
   AlertBanner,
   Badge,
@@ -15,11 +15,17 @@ import {
 } from '../../../services/adminService';
 
 /**
- * Student Profile retrieved from MongoDB (read-only academic fields + password update).
+ * Student Profile retrieved from MongoDB (safe display-name update + password management).
  */
-function StudentProfileSection({ student }) {
-  const { user, logout } = useAuth();
+function StudentProfileSection({ student, onProfileUpdated }) {
+  const { user, logout, updateProfileName } = useAuth();
   const navigate = useNavigate();
+
+  const [displayName, setDisplayName] = useState(
+    student?.user?.name || user?.name || ''
+  );
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameBanner, setNameBanner] = useState({ type: '', message: '' });
 
   const [pwForm, setPwForm] = useState({
     currentPassword: '',
@@ -28,6 +34,24 @@ function StudentProfileSection({ student }) {
   });
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState({ type: '', message: '' });
+
+  const handleNameSubmit = async (event) => {
+    event.preventDefault();
+    setNameBanner({ type: '', message: '' });
+    setNameSaving(true);
+    try {
+      await updateProfileName(displayName);
+      setNameBanner({ type: 'success', message: 'Profile name updated.' });
+      onProfileUpdated?.();
+    } catch (err) {
+      setNameBanner({
+        type: 'error',
+        message: getApiErrorMessage(err, 'Failed to update profile name.'),
+      });
+    } finally {
+      setNameSaving(false);
+    }
+  };
 
   const handlePasswordChange = async (event) => {
     event.preventDefault();
@@ -122,12 +146,40 @@ function StudentProfileSection({ student }) {
           </div>
         </div>
 
+        <form onSubmit={handleNameSubmit} className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+          <AlertBanner
+            type={nameBanner.type}
+            message={nameBanner.message}
+            onDismiss={() => setNameBanner({ type: '', message: '' })}
+          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Input
+              label="Update Display Name"
+              leftIcon={User}
+              required
+              minLength={2}
+              maxLength={100}
+              containerClassName="flex-1"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+            <Button
+              type="submit"
+              variant="navy"
+              leftIcon={Save}
+              disabled={nameSaving}
+            >
+              {nameSaving ? 'Saving...' : 'Save Name'}
+            </Button>
+          </div>
+        </form>
+
         <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-gold/30 bg-gold/10 p-3.5 text-xs text-oxford">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-dark" />
           <span>
-            Academic profile fields, attendance records, and examination marks
-            are read-only for students. Contact the Registrar Office for profile
-            corrections.
+            Enrollment details, attendance records, and examination marks cannot
+            be modified by students. Contact the Registrar Office for academic
+            record corrections.
           </span>
         </div>
       </Card>

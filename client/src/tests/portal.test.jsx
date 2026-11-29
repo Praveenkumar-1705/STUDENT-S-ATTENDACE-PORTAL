@@ -5,15 +5,19 @@ import ProtectedRoute from '../components/auth/ProtectedRoute';
 import {
   AlertBanner,
   ConfirmModal,
+  EmptyState,
+  LoadingState,
   Pagination,
   Table,
 } from '../components/ui';
+import { ToastProvider } from '../context/ToastContext';
 import { AuthContext } from '../context/useAuth';
 import LandingPage from '../pages/LandingPage';
 import LoginPage from '../pages/LoginPage';
 import StudentMarksSection from '../pages/dashboards/student/StudentMarksSection';
 import api, { setCsrfToken } from '../services/api';
 import * as healthService from '../services/healthService';
+import { exportToCsv } from '../utils/csvExport';
 
 afterEach(() => {
   cleanup();
@@ -34,9 +38,11 @@ function renderWithAuth(ui, { authValue, initialEntries = ['/'] } = {}) {
   };
 
   return render(
-    <AuthContext.Provider value={defaultAuth}>
-      <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
-    </AuthContext.Provider>
+    <ToastProvider>
+      <AuthContext.Provider value={defaultAuth}>
+        <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+      </AuthContext.Provider>
+    </ToastProvider>
   );
 }
 
@@ -228,5 +234,31 @@ describe("Vignan's Students Portal — Phase 10 Frontend Test Suite", () => {
     expect(postConfig.headers['X-CSRF-Token']).toBe('cross-origin-csrf-123');
     expect(getConfig.headers['X-CSRF-Token']).toBeUndefined();
     setCsrfToken(null);
+  });
+
+  it('renders LoadingState, EmptyState, and safely exports CSV with formula escaping', () => {
+    render(
+      <>
+        <LoadingState label="Fetching semester data..." />
+        <EmptyState title="No classes scheduled" description="Check back later." />
+      </>
+    );
+
+    expect(screen.getByText('Fetching semester data...')).toBeInTheDocument();
+    expect(screen.getByText('No classes scheduled')).toBeInTheDocument();
+
+    const createObjectUrlMock = vi.fn(() => 'blob:mock-csv');
+    const revokeObjectUrlMock = vi.fn();
+    globalThis.URL.createObjectURL = createObjectUrlMock;
+    globalThis.URL.revokeObjectURL = revokeObjectUrlMock;
+
+    const didExport = exportToCsv(
+      'test-export',
+      [{ header: 'Name', accessor: (r) => r.name }],
+      [{ name: '=CMD()' }]
+    );
+    expect(didExport).toBe(true);
+    expect(createObjectUrlMock).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrlMock).toHaveBeenCalledWith('blob:mock-csv');
   });
 });

@@ -8,6 +8,7 @@ const {
   logout,
   register,
   resetPassword,
+  updateMe,
 } = require('../controllers/authController');
 const { authorize, protect } = require('../middleware/authMiddleware');
 const { loginLimiter } = require('../middleware/rateLimiter');
@@ -18,6 +19,7 @@ const {
   loginValidator,
   registerValidator,
   resetPasswordValidator,
+  updateProfileValidator,
 } = require('../validators/authValidators');
 
 const router = express.Router();
@@ -34,6 +36,7 @@ router.post(
 router.post('/login', loginLimiter, loginValidator, validateRequest, login);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
+router.patch('/me', protect, updateProfileValidator, validateRequest, updateMe);
 router.patch(
   '/change-password',
   protect,
