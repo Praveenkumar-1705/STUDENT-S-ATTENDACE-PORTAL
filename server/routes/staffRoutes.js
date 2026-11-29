@@ -8,6 +8,7 @@ const {
   createStaff,
   deleteStaff,
   getDashboard,
+  getReports,
   getStaffById,
   listStaff,
   updateStaff,
@@ -26,6 +27,7 @@ const router = express.Router();
 router.use(protect);
 
 router.get('/dashboard', authorize('staff', 'admin'), getDashboard);
+router.get('/reports', authorize('staff', 'admin'), getReports);
 router.get('/assignments', authorize('staff', 'admin'), paginationQuery, validateRequest, listAssignments);
 router.post('/assignments', authorize('admin'), staffAssignmentValidator, validateRequest, createAssignment);
 router.delete(

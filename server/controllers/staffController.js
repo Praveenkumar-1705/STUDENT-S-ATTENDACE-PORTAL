@@ -1,5 +1,8 @@
 const { Staff, User } = require('../models');
-const { getStaffDashboardStats } = require('../services/analyticsService');
+const {
+  getStaffAttendanceReports,
+  getStaffDashboardStats,
+} = require('../services/analyticsService');
 const { sanitizeUser } = require('../services/authService');
 const {
   createStaffWithUser,
@@ -141,6 +144,27 @@ const getDashboard = asyncHandler(async (req, res) => {
   });
 });
 
+const getReports = asyncHandler(async (req, res) => {
+  const targetStaffId =
+    req.user.role === 'staff' ? req.staffProfile?._id : req.query.staffId;
+
+  if (!targetStaffId) {
+    throw new AppError('Staff profile or staffId query parameter is required.', 400);
+  }
+
+  const reports = await getStaffAttendanceReports(targetStaffId, {
+    subject: req.query.subject,
+    class: req.query.class,
+    startDate: req.query.startDate,
+    endDate: req.query.endDate,
+  });
+
+  return sendSuccess(res, {
+    message: 'Staff attendance reports fetched successfully',
+    data: reports,
+  });
+});
+
 module.exports = {
   listStaff,
   getStaffById,
@@ -148,4 +172,5 @@ module.exports = {
   updateStaff,
   deleteStaff,
   getDashboard,
+  getReports,
 };

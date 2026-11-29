@@ -297,9 +297,10 @@ async function runApiVerification() {
     console.log('[PASS] POST /api/marks -> 201 & marks > maxMarks -> 400');
 
     // 11. Dashboard statistics endpoints (Student, Staff, Admin)
-    const [stuDash, stfDash, admDash, stuSummary] = await Promise.all([
+    const [stuDash, stfDash, stfReports, admDash, stuSummary] = await Promise.all([
       apiRequest('/students/dashboard', { token: studentToken }),
       apiRequest('/staff/dashboard', { token: staffToken }),
+      apiRequest('/staff/reports', { token: staffToken }),
       apiRequest('/admin/dashboard', { token: adminToken }),
       apiRequest(`/attendance/summary/${cleanup.studentId}`, { token: studentToken }),
     ]);
@@ -308,6 +309,10 @@ async function runApiVerification() {
     assert.strictEqual(stuDash.data.data.attendance.overall.overallPercentage, 100);
     assert.strictEqual(stfDash.status, 200);
     assert.strictEqual(stfDash.data.data.summary.assignedSectionsCount, 1);
+    assert.strictEqual(stfDash.data.data.summary.totalStudents, 1);
+    assert.strictEqual(stfReports.status, 200);
+    assert.strictEqual(stfReports.data.data.subjectWise.length, 1);
+    assert.strictEqual(stfReports.data.data.studentWise.length, 1);
     assert.strictEqual(admDash.status, 200);
     assert.strictEqual(stuSummary.status, 200);
     console.log('[PASS] Dashboard stats (/students, /staff, /admin) & summary -> 200');

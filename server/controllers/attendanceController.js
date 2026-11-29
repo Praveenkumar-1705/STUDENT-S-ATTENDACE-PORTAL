@@ -27,18 +27,25 @@ const ATTENDANCE_POPULATE = [
 const listAttendance = asyncHandler(async (req, res) => {
   const filter = {};
 
-  // Students can strictly view only their own attendance records
+  // Students can strictly view only their own attendance records;
+  // Staff are scoped to records they recorded unless admin
   if (req.user.role === 'student') {
     if (!req.studentProfile) {
       throw new AppError('Student profile not found for authenticated user.', 404);
     }
     filter.student = req.studentProfile._id;
+  } else if (req.user.role === 'staff') {
+    if (!req.staffProfile) {
+      throw new AppError('Staff profile not found for authenticated user.', 404);
+    }
+    filter.staff = req.staffProfile._id;
+    if (req.query.student) filter.student = req.query.student;
   } else if (req.query.student) {
     filter.student = req.query.student;
   }
 
   if (req.query.subject) filter.subject = req.query.subject;
-  if (req.query.staff) filter.staff = req.query.staff;
+  if (req.user.role === 'admin' && req.query.staff) filter.staff = req.query.staff;
   if (req.query.class) filter.class = req.query.class;
   if (req.query.status) filter.status = req.query.status;
   if (req.query.session) filter.session = req.query.session;

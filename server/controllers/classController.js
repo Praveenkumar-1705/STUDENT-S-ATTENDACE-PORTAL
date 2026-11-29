@@ -55,9 +55,22 @@ const baseClassController = createCrudController({
 });
 
 const getClassStudents = asyncHandler(async (req, res) => {
-  const classDoc = await ClassModel.findById(req.params.id).lean();
+  const classDoc = await ClassModel.findById(req.params.id)
+    .populate('department', 'name code')
+    .lean();
   if (!classDoc) {
     throw new AppError('Class not found', 404);
+  }
+
+  if (req.user.role === 'staff') {
+    const isAssigned = await StaffAssignment.exists({
+      staff: req.staffProfile?._id,
+      class: req.params.id,
+      isActive: true,
+    });
+    if (!isAssigned) {
+      throw new AppError('Unauthorized: you are not assigned to this class.', 403);
+    }
   }
 
   const paginationOptions = parsePagination(req.query, { defaultSort: 'rollNumber' });

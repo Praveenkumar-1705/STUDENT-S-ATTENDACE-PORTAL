@@ -29,6 +29,12 @@ const listMarks = asyncHandler(async (req, res) => {
       throw new AppError('Student profile not found for authenticated user.', 404);
     }
     filter.student = req.studentProfile._id;
+  } else if (req.user.role === 'staff') {
+    if (!req.staffProfile) {
+      throw new AppError('Staff profile not found for authenticated user.', 404);
+    }
+    filter.enteredBy = req.staffProfile._id;
+    if (req.query.student) filter.student = req.query.student;
   } else if (req.query.student) {
     filter.student = req.query.student;
   }
