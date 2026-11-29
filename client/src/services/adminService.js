@@ -1,4 +1,9 @@
 import api from './api';
+import {
+  getAttendanceList,
+  getStudentAttendanceSummary,
+} from './attendanceService';
+import { getMarksList } from './marksService';
 
 /**
  * Extracts a human-readable error message from an Axios/Express API error.
@@ -69,10 +74,7 @@ export async function deleteStudent(id) {
   return data;
 }
 
-export async function fetchStudentAttendanceSummary(studentId) {
-  const { data } = await api.get(`/attendance/summary/${studentId}`);
-  return data.data;
-}
+export const fetchStudentAttendanceSummary = getStudentAttendanceSummary;
 
 // Staff
 export async function fetchStaff(params = {}) {
@@ -184,12 +186,5 @@ export async function deleteAssignment(id) {
 }
 
 // Reports (Attendance & Marks)
-export async function fetchAttendanceReports(params = {}) {
-  const { data } = await api.get('/attendance', { params: cleanParams(params) });
-  return data;
-}
-
-export async function fetchMarksReports(params = {}) {
-  const { data } = await api.get('/marks', { params: cleanParams(params) });
-  return data;
-}
+export const fetchAttendanceReports = getAttendanceList;
+export const fetchMarksReports = getMarksList;

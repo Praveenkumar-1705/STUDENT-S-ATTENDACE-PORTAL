@@ -1,4 +1,15 @@
 import api from './api';
+import {
+  getAttendanceList,
+  getStudentAttendanceSummary,
+  recordAttendance,
+  updateAttendance,
+} from './attendanceService';
+import {
+  getMarksList,
+  recordMarks,
+  updateMarks,
+} from './marksService';
 
 function cleanParams(params = {}) {
   const cleaned = {};
@@ -36,41 +47,10 @@ export async function fetchAssignedClassStudents(classId, params = {}) {
   return data;
 }
 
-export async function fetchStaffAttendanceHistory(params = {}) {
-  const { data } = await api.get('/attendance', {
-    params: cleanParams(params),
-  });
-  return data;
-}
-
-export async function submitBulkAttendance(payload) {
-  const { data } = await api.post('/attendance', payload);
-  return data;
-}
-
-export async function updateAttendanceRecord(id, payload) {
-  const { data } = await api.put(`/attendance/${id}`, payload);
-  return data;
-}
-
-export async function fetchStaffMarksHistory(params = {}) {
-  const { data } = await api.get('/marks', {
-    params: cleanParams(params),
-  });
-  return data;
-}
-
-export async function submitBulkMarks(payload) {
-  const { data } = await api.post('/marks', payload);
-  return data;
-}
-
-export async function updateMarkRecord(id, payload) {
-  const { data } = await api.put(`/marks/${id}`, payload);
-  return data;
-}
-
-export async function fetchStudentSummaryForStaff(studentId) {
-  const { data } = await api.get(`/attendance/summary/${studentId}`);
-  return data.data;
-}
+export const fetchStaffAttendanceHistory = getAttendanceList;
+export const submitBulkAttendance = recordAttendance;
+export const updateAttendanceRecord = updateAttendance;
+export const fetchStaffMarksHistory = getMarksList;
+export const submitBulkMarks = recordMarks;
+export const updateMarkRecord = updateMarks;
+export const fetchStudentSummaryForStaff = getStudentAttendanceSummary;

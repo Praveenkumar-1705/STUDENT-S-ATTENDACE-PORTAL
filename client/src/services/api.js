@@ -2,6 +2,12 @@ import axios from 'axios';
 
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
+let unauthorizedHandler = null;
+
+export function registerUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+
 function readCookie(name) {
   const match = document.cookie
     .split('; ')
@@ -28,5 +34,22 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = error?.config?.url || '';
+    const isAuthCheck =
+      url.includes('/auth/login') ||
+      url.includes('/auth/me') ||
+      url.includes('/auth/logout');
+
+    if (status === 401 && !isAuthCheck && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    return Promise.reject(error);
+  }
+);
 
 export default api;

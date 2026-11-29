@@ -28,7 +28,8 @@ const ROLE_HINTS = {
 function LoginPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, isAuthenticated, login } = useAuth();
+  const { user, isAuthenticated, sessionExpired, clearSessionExpired, login } =
+    useAuth();
 
   const hintKey = searchParams.get('role');
   const hintMessage =
@@ -53,6 +54,7 @@ function LoginPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setErrorMsg('');
+    clearSessionExpired();
     setSubmitting(true);
 
     try {
@@ -163,13 +165,15 @@ function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 px-6 py-6 sm:px-8">
-              {errorMsg && (
+              {(errorMsg || sessionExpired) && (
                 <div
                   role="alert"
                   className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{errorMsg}</span>
+                  <span>
+                    {errorMsg || 'Your session has expired. Please sign in again.'}
+                  </span>
                 </div>
               )}
 

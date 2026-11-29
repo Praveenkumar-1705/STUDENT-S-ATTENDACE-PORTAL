@@ -12,21 +12,6 @@ import BrandLogo from '../components/common/BrandLogo';
 import { Badge, Button, Modal } from '../components/ui';
 import { useAuth } from '../context/useAuth';
 
-const SAMPLE_NOTICES = [
-  {
-    id: 'N1',
-    title: 'Mid-Semester Attendance Review',
-    time: 'Today, 09:30 AM',
-    detail: 'All departments are requested to verify student attendance logs prior to mid-term hall ticket generation.',
-  },
-  {
-    id: 'N2',
-    title: 'Academic Calendar Updated',
-    time: 'Yesterday',
-    detail: 'Revised lab schedule for Semester VI has been published by the Office of Academic Affairs.',
-  },
-];
-
 /**
  * Reusable dashboard shell with Oxford Navy sidebar, top navigation bar, and Alabaster workspace.
  */
@@ -232,27 +217,27 @@ function DashboardLayout({
       <Modal
         isOpen={noticesOpen}
         onClose={() => setNoticesOpen(false)}
-        title="Institutional Notices"
-        description="Recent academic announcements"
+        title="Session & Portal Information"
+        description="Authenticated workspace details"
         footer={
           <Button variant="navy" onClick={() => setNoticesOpen(false)}>
             Close
           </Button>
         }
       >
-        <div className="space-y-3">
-          {SAMPLE_NOTICES.map((notice) => (
-            <div
-              key={notice.id}
-              className="rounded-xl border border-slate-200 bg-alabaster p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold text-oxford">{notice.title}</p>
-                <span className="text-xs text-slate-500">{notice.time}</span>
-              </div>
-              <p className="mt-1.5 text-sm text-slate-600">{notice.detail}</p>
-            </div>
-          ))}
+        <div className="space-y-3 text-sm">
+          <div className="rounded-xl border border-slate-200 bg-alabaster p-4 space-y-1.5">
+            <p className="font-semibold text-oxford">Active Session</p>
+            <p className="text-slate-600">
+              Signed in as <span className="font-semibold text-oxford">{displayName}</span> ({roleLabel})
+            </p>
+            <p className="text-xs text-slate-500">
+              Secured with HTTP-only JWT cookies and CSRF protection.
+            </p>
+          </div>
+          <div className="rounded-xl border border-gold/30 bg-gold/10 p-4 text-xs text-oxford">
+            Minimum institutional attendance eligibility threshold: <strong>75.0%</strong>.
+          </div>
         </div>
       </Modal>
     </div>

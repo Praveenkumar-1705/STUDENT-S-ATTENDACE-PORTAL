@@ -21,7 +21,13 @@ import {
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import { Badge, Button, Card, Input, Modal } from '../components/ui';
-import { PORTAL_STATS } from '../data/mockPortalData';
+
+const INSTITUTIONAL_HIGHLIGHTS = [
+  { label: 'Attendance Policy', value: '75% Min' },
+  { label: 'Portal Roles', value: '3 Tiers' },
+  { label: 'Security', value: 'JWT + CSRF' },
+  { label: 'Data Store', value: 'MongoDB Atlas' },
+];
 
 const PORTAL_FEATURES = [
   {
@@ -148,11 +154,11 @@ function LandingPage() {
                   </Link>
                 </div>
 
-                {/* Institutional metrics strip */}
+                {/* Institutional highlights strip */}
                 <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-8 sm:grid-cols-4">
-                  {PORTAL_STATS.map((stat) => (
+                  {INSTITUTIONAL_HIGHLIGHTS.map((stat) => (
                     <div key={stat.label}>
-                      <p className="font-serif text-2xl font-bold text-gold">
+                      <p className="font-serif text-xl font-bold text-gold sm:text-2xl">
                         {stat.value}
                       </p>
                       <p className="mt-0.5 text-xs font-medium text-slate-300">
@@ -169,10 +175,10 @@ function LandingPage() {
                   <div className="flex items-center justify-between border-b border-white/10 pb-4">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wider text-gold">
-                        Live Academic Snapshot
+                        Unified Campus Access
                       </p>
                       <p className="mt-0.5 text-sm font-semibold text-white">
-                        Semester Attendance Standing
+                        Role-Based Academic Workspaces
                       </p>
                     </div>
                     <Award className="h-6 w-6 text-gold" />
@@ -180,26 +186,29 @@ function LandingPage() {
 
                   <div className="mt-5 space-y-3.5">
                     {[
-                      { course: 'Operating Systems (22CS301)', pct: 89.5 },
-                      { course: 'Database Management (22CS302)', pct: 91.7 },
-                      { course: 'Computer Networks (22CS303)', pct: 85.7 },
+                      {
+                        role: 'Student Portal',
+                        desc: 'Subject-wise attendance, internal marks, and academic trends',
+                      },
+                      {
+                        role: 'Faculty Portal',
+                        desc: 'Session attendance marking, corrections, and marks entry',
+                      },
+                      {
+                        role: 'Admin Console',
+                        desc: 'Departments, subjects, classes, and staff allotment control',
+                      },
                     ].map((item) => (
                       <div
-                        key={item.course}
+                        key={item.role}
                         className="rounded-xl border border-white/10 bg-oxford-dark/60 p-3.5"
                       >
-                        <div className="flex items-center justify-between text-xs font-medium text-slate-200">
-                          <span>{item.course}</span>
-                          <span className="font-semibold text-gold">
-                            {item.pct}%
-                          </span>
-                        </div>
-                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
-                          <div
-                            className="h-full rounded-full bg-gold"
-                            style={{ width: `${item.pct}%` }}
-                          />
-                        </div>
+                        <p className="text-xs font-semibold text-gold">
+                          {item.role}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-300">
+                          {item.desc}
+                        </p>
                       </div>
                     ))}
                   </div>

@@ -157,7 +157,7 @@ const updateAttendance = asyncHandler(async (req, res) => {
 
   const updates = pickFields(req.body, ['status', 'session', 'remarks']);
   const updated = await Attendance.findByIdAndUpdate(req.params.id, updates, {
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   })
     .populate(ATTENDANCE_POPULATE)

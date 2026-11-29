@@ -77,7 +77,7 @@ function createCrudController({
   const update = asyncHandler(async (req, res) => {
     const payload = pickFields(req.body, allowedFields);
     let query = Model.findByIdAndUpdate(req.params.id, payload, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     });
     if (populate) query = query.populate(populate);
