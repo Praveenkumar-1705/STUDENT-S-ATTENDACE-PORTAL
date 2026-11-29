@@ -2,11 +2,15 @@ const mongoose = require('mongoose');
 const app = require('./app');
 const env = require('./config/env');
 const { connectDB } = require('./config/db');
+const { syncAllIndexes } = require('./models');
 
 let server;
 
 async function startServer() {
-  await connectDB();
+  const dbStatus = await connectDB();
+  if (dbStatus.connected) {
+    await syncAllIndexes();
+  }
 
   server = app.listen(env.port, () => {
     console.log(
