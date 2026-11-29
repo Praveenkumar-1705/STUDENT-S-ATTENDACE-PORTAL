@@ -578,11 +578,16 @@ describe("Vignan's Students Portal — Phase 10 Backend Integration & Security S
       expect(staleJwt.status).toBe(401);
     });
 
-    it('checks CORS headers and login rate limiting (429)', async () => {
+    it('checks CORS headers (allow listed, block unlisted) and login rate limiting (429)', async () => {
       const corsRes = await request(app)
         .get('/api/health')
         .set('Origin', env.clientUrl);
       expect(corsRes.headers['access-control-allow-origin']).toBe(env.clientUrl);
+
+      const blockedCors = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://malicious-site.example.com');
+      expect(blockedCors.status).toBe(403);
 
       let hit429 = false;
       for (let i = 0; i < 14; i += 1) {

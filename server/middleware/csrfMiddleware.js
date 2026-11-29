@@ -9,11 +9,10 @@ const CSRF_EXEMPT_PATHS = new Set([
 ]);
 
 function getCsrfCookieOptions() {
-  const isProd = env.nodeEnv === 'production';
   return {
     httpOnly: false,
-    sameSite: isProd ? 'strict' : 'lax',
-    secure: isProd,
+    sameSite: env.cookieSameSite,
+    secure: env.cookieSecure,
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };

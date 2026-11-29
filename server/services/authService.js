@@ -14,11 +14,10 @@ function signAccessToken(user) {
 }
 
 function getCookieOptions() {
-  const isProd = env.nodeEnv === 'production';
   return {
     httpOnly: true,
-    sameSite: isProd ? 'strict' : 'lax',
-    secure: isProd,
+    sameSite: env.cookieSameSite,
+    secure: env.cookieSecure,
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { registerUnauthorizedHandler } from '../services/api';
+import { registerUnauthorizedHandler, setCsrfToken } from '../services/api';
 import {
   fetchCsrfToken,
   getCurrentUser,
@@ -66,6 +66,7 @@ export function AuthProvider({ children }) {
     try {
       await logoutRequest();
     } finally {
+      setCsrfToken(null);
       setSessionExpired(false);
       setUser(null);
       setProfile(null);

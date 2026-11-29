@@ -12,6 +12,7 @@ import { AuthContext } from '../context/useAuth';
 import LandingPage from '../pages/LandingPage';
 import LoginPage from '../pages/LoginPage';
 import StudentMarksSection from '../pages/dashboards/student/StudentMarksSection';
+import api, { setCsrfToken } from '../services/api';
 import * as healthService from '../services/healthService';
 
 afterEach(() => {
@@ -216,5 +217,16 @@ describe("Vignan's Students Portal — Phase 10 Frontend Test Suite", () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches X-CSRF-Token from in-memory cross-origin store on mutating Axios requests', () => {
+    setCsrfToken('cross-origin-csrf-123');
+    const handler = api.interceptors.request.handlers[0].fulfilled;
+    const postConfig = handler({ method: 'post', headers: {} });
+    const getConfig = handler({ method: 'get', headers: {} });
+
+    expect(postConfig.headers['X-CSRF-Token']).toBe('cross-origin-csrf-123');
+    expect(getConfig.headers['X-CSRF-Token']).toBeUndefined();
+    setCsrfToken(null);
   });
 });

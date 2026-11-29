@@ -6,6 +6,7 @@ const env = require('./config/env');
 const { csrfProtection } = require('./middleware/csrfMiddleware');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+const AppError = require('./utils/AppError');
 
 const adminRoutes = require('./routes/adminRoutes');
 const attendanceRoutes = require('./routes/attendanceRoutes');
@@ -20,17 +21,33 @@ const subjectRoutes = require('./routes/subjectRoutes');
 
 const app = express();
 
-// Trust first proxy in production for secure cookies and rate limiting
-if (env.nodeEnv === 'production') {
+// Trust reverse proxy (Render / Cloudflare) for secure cookies and rate limiting
+if (env.isProd) {
   app.set('trust proxy', 1);
 }
 
-// Security headers and CORS
-app.use(helmet());
+// Security headers (allow cross-origin API consumption from Vercel frontend)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (env.allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      return callback(new AppError(`CORS policy blocked origin: ${origin}`, 403));
+    },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
   })
 );
 
