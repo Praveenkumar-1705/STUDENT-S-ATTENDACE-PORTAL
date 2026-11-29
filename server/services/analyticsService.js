@@ -11,136 +11,335 @@ const {
 } = require('../models');
 const { normalizeAttendanceDate } = require('../models/Attendance');
 
+function getAttendanceStatusLabel(percentage, eligibleClasses) {
+  if (eligibleClasses === 0) return 'No Classes';
+  if (percentage >= 75) return 'Eligible';
+  if (percentage >= 65) return 'Condone / Watch';
+  return 'Shortfall';
+}
+
 /**
- * Computes overall and subject-wise attendance breakdown for a single student.
+ * Computes overall, subject-wise, and trend attendance breakdown for a single student
+ * following institutional policy:
+ * Attendance % = (Present + Late) / (Total Recorded - Approved Leave - Cancelled) * 100.
  */
 async function getStudentAttendanceSummary(studentId) {
   const objectId = new mongoose.Types.ObjectId(studentId);
 
-  const subjectWise = await Attendance.aggregate([
-    { $match: { student: objectId } },
-    {
-      $group: {
-        _id: '$subject',
-        totalSessions: { $sum: 1 },
-        presentCount: {
-          $sum: { $cond: [{ $eq: ['$status', 'Present'] }, 1, 0] },
-        },
-        lateCount: {
-          $sum: { $cond: [{ $eq: ['$status', 'Late'] }, 1, 0] },
-        },
-        absentCount: {
-          $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] },
+  const [subjectWise, trend] = await Promise.all([
+    Attendance.aggregate([
+      { $match: { student: objectId } },
+      {
+        $group: {
+          _id: '$subject',
+          totalRecorded: { $sum: 1 },
+          presentCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'Present'] }, 1, 0] },
+          },
+          lateCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'Late'] }, 1, 0] },
+          },
+          absentCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] },
+          },
+          approvedLeaveCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'Approved Leave'] }, 1, 0] },
+          },
+          cancelledCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'Cancelled'] }, 1, 0] },
+          },
         },
       },
-    },
-    {
-      $lookup: {
-        from: 'subjects',
-        localField: '_id',
-        foreignField: '_id',
-        as: 'subjectInfo',
+      {
+        $lookup: {
+          from: 'subjects',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'subjectInfo',
+        },
       },
-    },
-    { $unwind: '$subjectInfo' },
-    {
-      $project: {
-        _id: 0,
-        subjectId: '$_id',
-        subjectCode: '$subjectInfo.subjectCode',
-        subjectName: '$subjectInfo.subjectName',
-        credits: '$subjectInfo.credits',
-        totalSessions: 1,
-        presentCount: 1,
-        lateCount: 1,
-        absentCount: 1,
-        attendedCount: { $add: ['$presentCount', '$lateCount'] },
-        percentage: {
-          $cond: [
-            { $gt: ['$totalSessions', 0] },
-            {
-              $round: [
-                {
-                  $multiply: [
-                    {
-                      $divide: [
-                        { $add: ['$presentCount', '$lateCount'] },
-                        '$totalSessions',
-                      ],
-                    },
-                    100,
-                  ],
-                },
-                2,
-              ],
+      { $unwind: '$subjectInfo' },
+      {
+        $project: {
+          _id: 0,
+          subjectId: '$_id',
+          subjectCode: '$subjectInfo.subjectCode',
+          subjectName: '$subjectInfo.subjectName',
+          credits: '$subjectInfo.credits',
+          totalRecorded: 1,
+          presentCount: 1,
+          lateCount: 1,
+          absentCount: 1,
+          approvedLeaveCount: 1,
+          cancelledCount: 1,
+          attendedCount: { $add: ['$presentCount', '$lateCount'] },
+          eligibleClasses: {
+            $add: ['$presentCount', '$lateCount', '$absentCount'],
+          },
+          percentage: {
+            $let: {
+              vars: {
+                attended: { $add: ['$presentCount', '$lateCount'] },
+                eligible: { $add: ['$presentCount', '$lateCount', '$absentCount'] },
+              },
+              in: {
+                $cond: [
+                  { $gt: ['$$eligible', 0] },
+                  {
+                    $round: [
+                      { $multiply: [{ $divide: ['$$attended', '$$eligible'] }, 100] },
+                      2,
+                    ],
+                  },
+                  0,
+                ],
+              },
             },
-            0,
-          ],
+          },
         },
       },
-    },
-    { $sort: { subjectCode: 1 } },
+      { $sort: { subjectCode: 1 } },
+    ]),
+    Attendance.aggregate([
+      {
+        $match: {
+          student: objectId,
+          status: { $in: ['Present', 'Late', 'Absent'] },
+        },
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$date' } },
+          eligibleClasses: { $sum: 1 },
+          attendedCount: {
+            $sum: { $cond: [{ $in: ['$status', ['Present', 'Late']] }, 1, 0] },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          period: '$_id',
+          eligibleClasses: 1,
+          attendedCount: 1,
+          percentage: {
+            $cond: [
+              { $gt: ['$eligibleClasses', 0] },
+              {
+                $round: [
+                  { $multiply: [{ $divide: ['$attendedCount', '$eligibleClasses'] }, 100] },
+                  2,
+                ],
+              },
+              0,
+            ],
+          },
+        },
+      },
+      { $sort: { period: 1 } },
+    ]),
   ]);
 
-  const totals = subjectWise.reduce(
+  const enrichedSubjects = subjectWise.map((item) => ({
+    ...item,
+    totalSessions: item.eligibleClasses,
+    statusLabel: getAttendanceStatusLabel(item.percentage, item.eligibleClasses),
+  }));
+
+  const totals = enrichedSubjects.reduce(
     (acc, item) => {
-      acc.totalSessions += item.totalSessions;
+      acc.totalRecorded += item.totalRecorded;
+      acc.eligibleClasses += item.eligibleClasses;
       acc.attendedCount += item.attendedCount;
       acc.presentCount += item.presentCount;
       acc.lateCount += item.lateCount;
       acc.absentCount += item.absentCount;
+      acc.approvedLeaveCount += item.approvedLeaveCount;
+      acc.cancelledCount += item.cancelledCount;
       return acc;
     },
     {
-      totalSessions: 0,
+      totalRecorded: 0,
+      eligibleClasses: 0,
       attendedCount: 0,
       presentCount: 0,
       lateCount: 0,
       absentCount: 0,
+      approvedLeaveCount: 0,
+      cancelledCount: 0,
     }
   );
 
   const overallPercentage =
-    totals.totalSessions > 0
-      ? Number(((totals.attendedCount / totals.totalSessions) * 100).toFixed(2))
+    totals.eligibleClasses > 0
+      ? Number(((totals.attendedCount / totals.eligibleClasses) * 100).toFixed(2))
       : 0;
 
   return {
     overall: {
       ...totals,
+      totalSessions: totals.eligibleClasses,
       overallPercentage,
+      statusLabel: getAttendanceStatusLabel(overallPercentage, totals.eligibleClasses),
       eligible: overallPercentage >= 75,
     },
-    subjects: subjectWise,
+    subjects: enrichedSubjects,
+    trend,
+    policy: {
+      formula: 'Attendance % = (Present + Late) / Total Eligible Classes * 100',
+      minEligibilityPercentage: 75,
+      latePolicy: 'Counted as attended',
+      approvedLeavePolicy: 'Excluded from Total Eligible Classes (non-penalizing)',
+      cancelledPolicy: 'Excluded from Total Eligible Classes',
+    },
   };
 }
 
 /**
- * Computes dashboard metrics for a student.
+ * Computes full academic dashboard metrics for an authenticated student.
  */
 async function getStudentDashboardStats(studentId) {
-  const [student, attendanceSummary, marksRecords, recentAttendance] = await Promise.all([
-    Student.findById(studentId)
-      .populate('user', 'name email')
-      .populate('department', 'name code')
-      .populate('class', 'year semester section batch academicYear')
-      .lean(),
-    getStudentAttendanceSummary(studentId),
-    Marks.find({ student: studentId })
-      .populate('subject', 'subjectCode subjectName credits')
-      .sort('-createdAt')
-      .lean(),
-    Attendance.find({ student: studentId })
-      .populate('subject', 'subjectCode subjectName')
-      .sort('-date -createdAt')
-      .limit(10)
-      .lean(),
-  ]);
+  const student = await Student.findById(studentId)
+    .populate('user', 'name email isActive createdAt')
+    .populate('department', 'name code')
+    .populate({
+      path: 'class',
+      select: 'year semester section batch academicYear classAdvisor',
+      populate: {
+        path: 'classAdvisor',
+        select: 'employeeId designation user',
+        populate: { path: 'user', select: 'name email' },
+      },
+    })
+    .lean();
+
+  if (!student) {
+    return { student: null };
+  }
+
+  const [semesterSubjects, attendanceSummary, marksRecords, recentAttendance] =
+    await Promise.all([
+      Subject.find({
+        department: student.department?._id || student.department,
+        semester: student.semester,
+        isActive: true,
+      })
+        .sort('subjectCode')
+        .lean(),
+      getStudentAttendanceSummary(studentId),
+      Marks.find({ student: studentId })
+        .populate('subject', 'subjectCode subjectName credits semester')
+        .sort('-createdAt')
+        .lean(),
+      Attendance.find({ student: studentId })
+        .populate('subject', 'subjectCode subjectName')
+        .sort('-date -createdAt')
+        .limit(10)
+        .lean(),
+    ]);
+
+  // Merge semester subjects with attendance breakdown so subjects with 0 classes still appear
+  const attBySubject = new Map(
+    attendanceSummary.subjects.map((s) => [String(s.subjectId), s])
+  );
+  const mergedSubjectAttendance = [...attendanceSummary.subjects];
+  for (const sub of semesterSubjects) {
+    if (!attBySubject.has(String(sub._id))) {
+      mergedSubjectAttendance.push({
+        subjectId: sub._id,
+        subjectCode: sub.subjectCode,
+        subjectName: sub.subjectName,
+        credits: sub.credits,
+        totalRecorded: 0,
+        eligibleClasses: 0,
+        totalSessions: 0,
+        presentCount: 0,
+        lateCount: 0,
+        absentCount: 0,
+        approvedLeaveCount: 0,
+        cancelledCount: 0,
+        attendedCount: 0,
+        percentage: 0,
+        statusLabel: 'No Classes',
+      });
+    }
+  }
+  mergedSubjectAttendance.sort((a, b) =>
+    String(a.subjectCode).localeCompare(String(b.subjectCode))
+  );
+
+  // Compute academic marks summary & subject-wise marks chart
+  let totalObtained = 0;
+  let totalMax = 0;
+  let passedCount = 0;
+  const subjectMarksMap = new Map();
+
+  for (const m of marksRecords) {
+    totalObtained += m.marksObtained;
+    totalMax += m.maxMarks;
+    const pct = m.maxMarks > 0 ? (m.marksObtained / m.maxMarks) * 100 : 0;
+    if (pct >= 40) passedCount += 1;
+
+    const code = m.subject?.subjectCode || 'SUB';
+    if (!subjectMarksMap.has(code)) {
+      subjectMarksMap.set(code, {
+        subjectCode: code,
+        subjectName: m.subject?.subjectName || '',
+        obtained: 0,
+        max: 0,
+      });
+    }
+    const entry = subjectMarksMap.get(code);
+    entry.obtained += m.marksObtained;
+    entry.max += m.maxMarks;
+  }
+
+  const subjectMarksChart = Array.from(subjectMarksMap.values())
+    .map((item) => ({
+      ...item,
+      percentage:
+        item.max > 0 ? Number(((item.obtained / item.max) * 100).toFixed(2)) : 0,
+    }))
+    .sort((a, b) => a.subjectCode.localeCompare(b.subjectCode));
+
+  const latestMark = marksRecords[0] || null;
+  const latestExam = latestMark
+    ? {
+        subjectCode: latestMark.subject?.subjectCode,
+        subjectName: latestMark.subject?.subjectName,
+        examinationType: latestMark.examinationType,
+        marksObtained: latestMark.marksObtained,
+        maxMarks: latestMark.maxMarks,
+        percentage:
+          latestMark.maxMarks > 0
+            ? Number(((latestMark.marksObtained / latestMark.maxMarks) * 100).toFixed(2))
+            : 0,
+        date: latestMark.createdAt,
+      }
+    : null;
+
+  const totalSubjects = Math.max(
+    semesterSubjects.length,
+    mergedSubjectAttendance.length
+  );
 
   return {
     student,
-    attendance: attendanceSummary,
+    subjects: semesterSubjects,
+    totalSubjects,
+    attendance: {
+      ...attendanceSummary,
+      subjects: mergedSubjectAttendance,
+    },
     marks: marksRecords,
+    academicSummary: {
+      totalExams: marksRecords.length,
+      passedCount,
+      averagePercentage:
+        totalMax > 0 ? Number(((totalObtained / totalMax) * 100).toFixed(2)) : 0,
+      latestExam,
+      subjectMarksChart,
+    },
     recentAttendance,
   };
 }

@@ -23,6 +23,8 @@ const STATUS_BADGE = {
   Present: 'success',
   Late: 'warning',
   Absent: 'danger',
+  'Approved Leave': 'navy',
+  Cancelled: 'neutral',
 };
 
 /**
@@ -267,6 +269,8 @@ function StaffAttendanceHistorySection({ assignments = [] }) {
                 { value: 'Present', label: 'Present' },
                 { value: 'Absent', label: 'Absent' },
                 { value: 'Late', label: 'Late' },
+                { value: 'Approved Leave', label: 'Approved Leave' },
+                { value: 'Cancelled', label: 'Cancelled' },
               ]}
               value={filters.status}
               onChange={(e) =>
@@ -461,6 +465,8 @@ function StaffAttendanceHistorySection({ assignments = [] }) {
               { value: 'Present', label: 'Present' },
               { value: 'Absent', label: 'Absent' },
               { value: 'Late', label: 'Late' },
+              { value: 'Approved Leave', label: 'Approved Leave' },
+              { value: 'Cancelled', label: 'Cancelled' },
             ]}
             value={editForm.status}
             onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}

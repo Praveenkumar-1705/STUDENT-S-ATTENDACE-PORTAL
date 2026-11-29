@@ -27,7 +27,7 @@ const SESSION_OPTIONS = [
   'Lab Session',
 ].map((s) => ({ value: s, label: s }));
 
-const STATUS_CHOICES = ['Present', 'Absent', 'Late'];
+const STATUS_CHOICES = ['Present', 'Absent', 'Late', 'Approved Leave', 'Cancelled'];
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
@@ -291,7 +291,11 @@ function StaffMarkAttendanceSection({ assignments = [], onSuccess }) {
                   ? 'bg-emerald-600 text-white'
                   : choice === 'Absent'
                     ? 'bg-rose-600 text-white'
-                    : 'bg-amber-500 text-white';
+                    : choice === 'Late'
+                      ? 'bg-amber-500 text-white'
+                      : choice === 'Approved Leave'
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-slate-600 text-white';
 
               return (
                 <button

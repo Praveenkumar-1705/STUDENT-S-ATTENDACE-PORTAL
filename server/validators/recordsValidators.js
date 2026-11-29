@@ -1,4 +1,5 @@
 const { body } = require('express-validator');
+const { ATTENDANCE_STATUSES } = require('../models/Attendance');
 const { EXAM_TYPES } = require('../models/Marks');
 
 const createAttendanceValidator = [
@@ -23,23 +24,23 @@ const createAttendanceValidator = [
   body('student').optional().isMongoId().withMessage('Valid student ID is required'),
   body('status')
     .optional()
-    .isIn(['Present', 'Absent', 'Late'])
-    .withMessage('Status must be Present, Absent, or Late'),
+    .isIn(ATTENDANCE_STATUSES)
+    .withMessage(`Status must be one of: ${ATTENDANCE_STATUSES.join(', ')}`),
   body('entries.*.studentId')
     .optional()
     .isMongoId()
     .withMessage('Each entry requires a valid studentId'),
   body('entries.*.status')
     .optional()
-    .isIn(['Present', 'Absent', 'Late'])
-    .withMessage('Each entry status must be Present, Absent, or Late'),
+    .isIn(ATTENDANCE_STATUSES)
+    .withMessage(`Each entry status must be one of: ${ATTENDANCE_STATUSES.join(', ')}`),
 ];
 
 const updateAttendanceValidator = [
   body('status')
     .optional()
-    .isIn(['Present', 'Absent', 'Late'])
-    .withMessage('Status must be Present, Absent, or Late'),
+    .isIn(ATTENDANCE_STATUSES)
+    .withMessage(`Status must be one of: ${ATTENDANCE_STATUSES.join(', ')}`),
   body('session').optional().trim().notEmpty(),
   body('remarks').optional().trim().isLength({ max: 250 }),
 ];

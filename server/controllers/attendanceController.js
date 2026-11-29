@@ -73,6 +73,19 @@ const listAttendance = asyncHandler(async (req, res) => {
   });
 });
 
+const getMyAttendanceSummary = asyncHandler(async (req, res) => {
+  if (!req.studentProfile) {
+    throw new AppError('Student profile not found for authenticated user.', 404);
+  }
+
+  const summary = await getStudentAttendanceSummary(req.studentProfile._id);
+
+  return sendSuccess(res, {
+    message: 'Student attendance summary fetched successfully',
+    data: summary,
+  });
+});
+
 const getStudentSummary = asyncHandler(async (req, res) => {
   const { studentId } = req.params;
 
@@ -170,6 +183,7 @@ const deleteAttendance = asyncHandler(async (req, res) => {
 
 module.exports = {
   listAttendance,
+  getMyAttendanceSummary,
   getStudentSummary,
   recordAttendance,
   updateAttendance,

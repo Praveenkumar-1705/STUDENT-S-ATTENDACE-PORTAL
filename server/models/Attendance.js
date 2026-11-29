@@ -1,5 +1,13 @@
 const mongoose = require('mongoose');
 
+const ATTENDANCE_STATUSES = [
+  'Present',
+  'Absent',
+  'Late',
+  'Approved Leave',
+  'Cancelled',
+];
+
 /**
  * Normalizes a Date value to 00:00:00.000 UTC so same-day uniqueness is enforced consistently.
  * @param {Date|string|number} value
@@ -51,8 +59,8 @@ const attendanceSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Attendance status is required'],
       enum: {
-        values: ['Present', 'Absent', 'Late'],
-        message: 'Status must be Present, Absent, or Late',
+        values: ATTENDANCE_STATUSES,
+        message: `Status must be one of: ${ATTENDANCE_STATUSES.join(', ')}`,
       },
     },
     remarks: {
@@ -82,3 +90,4 @@ attendanceSchema.index({ class: 1, date: -1 });
 
 module.exports = mongoose.model('Attendance', attendanceSchema);
 module.exports.normalizeAttendanceDate = normalizeAttendanceDate;
+module.exports.ATTENDANCE_STATUSES = ATTENDANCE_STATUSES;

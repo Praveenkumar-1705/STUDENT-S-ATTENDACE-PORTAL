@@ -296,17 +296,29 @@ async function runApiVerification() {
     assert.strictEqual(badMarks.status, 400);
     console.log('[PASS] POST /api/marks -> 201 & marks > maxMarks -> 400');
 
-    // 11. Dashboard statistics endpoints (Student, Staff, Admin)
-    const [stuDash, stfDash, stfReports, admDash, stuSummary] = await Promise.all([
-      apiRequest('/students/dashboard', { token: studentToken }),
-      apiRequest('/staff/dashboard', { token: staffToken }),
-      apiRequest('/staff/reports', { token: staffToken }),
-      apiRequest('/admin/dashboard', { token: adminToken }),
-      apiRequest(`/attendance/summary/${cleanup.studentId}`, { token: studentToken }),
-    ]);
+    // 11. Dashboard statistics endpoints (Student, Staff, Admin) + Student security checks
+    const [stuDash, stuSpoofDash, stfDash, stfReports, admDash, stuSummary, stuMySummary] =
+      await Promise.all([
+        apiRequest('/students/dashboard', { token: studentToken }),
+        apiRequest(`/students/dashboard?studentId=${new mongoose.Types.ObjectId()}`, {
+          token: studentToken,
+        }),
+        apiRequest('/staff/dashboard', { token: staffToken }),
+        apiRequest('/staff/reports', { token: staffToken }),
+        apiRequest('/admin/dashboard', { token: adminToken }),
+        apiRequest(`/attendance/summary/${cleanup.studentId}`, { token: studentToken }),
+        apiRequest('/attendance/summary/me', { token: studentToken }),
+      ]);
 
     assert.strictEqual(stuDash.status, 200);
     assert.strictEqual(stuDash.data.data.attendance.overall.overallPercentage, 100);
+    assert.strictEqual(
+      String(stuSpoofDash.data.data.student._id),
+      String(cleanup.studentId),
+      'Student dashboard must ignore arbitrary studentId query params'
+    );
+    assert.strictEqual(stuMySummary.status, 200);
+    assert.strictEqual(stuMySummary.data.data.overall.overallPercentage, 100);
     assert.strictEqual(stfDash.status, 200);
     assert.strictEqual(stfDash.data.data.summary.assignedSectionsCount, 1);
     assert.strictEqual(stfDash.data.data.summary.totalStudents, 1);
@@ -315,7 +327,60 @@ async function runApiVerification() {
     assert.strictEqual(stfReports.data.data.studentWise.length, 1);
     assert.strictEqual(admDash.status, 200);
     assert.strictEqual(stuSummary.status, 200);
-    console.log('[PASS] Dashboard stats (/students, /staff, /admin) & summary -> 200');
+
+    // Verify Approved Leave and Cancelled sessions do not penalize attendance percentage
+    const leaveAtt = await apiRequest('/attendance', {
+      method: 'POST',
+      token: staffToken,
+      body: {
+        subject: cleanup.subjectId,
+        class: cleanup.classId,
+        date: '2026-11-30',
+        session: 'Period 2',
+        student: cleanup.studentId,
+        status: 'Approved Leave',
+      },
+    });
+    assert.strictEqual(leaveAtt.status, 201);
+    const cancelAtt = await apiRequest('/attendance', {
+      method: 'POST',
+      token: staffToken,
+      body: {
+        subject: cleanup.subjectId,
+        class: cleanup.classId,
+        date: '2026-11-30',
+        session: 'Period 3',
+        student: cleanup.studentId,
+        status: 'Cancelled',
+      },
+    });
+    assert.strictEqual(cancelAtt.status, 201);
+
+    const policyCheck = await apiRequest('/attendance/summary/me', { token: studentToken });
+    assert.strictEqual(policyCheck.data.data.overall.eligibleClasses, 1);
+    assert.strictEqual(policyCheck.data.data.overall.approvedLeaveCount, 1);
+    assert.strictEqual(policyCheck.data.data.overall.cancelledCount, 1);
+    assert.strictEqual(policyCheck.data.data.overall.overallPercentage, 100);
+
+    await Attendance.deleteMany({
+      _id: { $in: [leaveAtt.data.data[0]._id, cancelAtt.data.data[0]._id] },
+    });
+
+    // Student cannot edit attendance or marks
+    const stuEditAtt = await apiRequest(`/attendance/${cleanup.attendanceId}`, {
+      method: 'PUT',
+      token: studentToken,
+      body: { status: 'Absent' },
+    });
+    assert.strictEqual(stuEditAtt.status, 403);
+    const stuEditMark = await apiRequest(`/marks/${cleanup.marksId}`, {
+      method: 'PUT',
+      token: studentToken,
+      body: { marksObtained: 30 },
+    });
+    assert.strictEqual(stuEditMark.status, 403);
+
+    console.log('[PASS] Dashboard stats, institutional leave/cancelled policy, and student read-only isolation -> 200/403');
   } finally {
     await Promise.all([
       cleanup.attendanceId && Attendance.deleteOne({ _id: cleanup.attendanceId }),

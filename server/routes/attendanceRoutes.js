@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   deleteAttendance,
+  getMyAttendanceSummary,
   getStudentSummary,
   listAttendance,
   recordAttendance,
@@ -18,6 +19,7 @@ const router = express.Router();
 
 router.use(protect);
 
+router.get('/summary/me', authorize('student'), getMyAttendanceSummary);
 router.get(
   '/summary/:studentId',
   authorize('student', 'staff', 'admin'),
