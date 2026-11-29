@@ -14,7 +14,7 @@ const departmentValidator = [
     .isLength({ max: 16 })
     .withMessage('Department code cannot exceed 16 characters'),
   body('hod')
-    .optional({ values: 'null' })
+    .optional({ values: 'falsy' })
     .isMongoId()
     .withMessage('Valid HOD staff ID is required'),
   body('description')
@@ -75,7 +75,7 @@ const classValidator = [
     .withMessage('Academic year is required')
     .isLength({ max: 20 }),
   body('classAdvisor')
-    .optional({ values: 'null' })
+    .optional({ values: 'falsy' })
     .isMongoId()
     .withMessage('Valid class advisor staff ID is required'),
   body('isActive').optional().isBoolean(),

@@ -1,153 +1,222 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Award,
+  BookOpen,
   Building2,
+  ClipboardCheck,
+  GraduationCap,
+  Layers,
   LayoutDashboard,
-  Megaphone,
-  TrendingUp,
+  Link2,
+  LogOut,
+  Settings,
+  UserCheck,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import DashboardLayout from '../../layouts/DashboardLayout';
-import KpiGrid from '../../components/common/KpiGrid';
-import { Badge, Button, Card, Input, Modal, Table } from '../../components/ui';
-import { ADMIN_OVERVIEW } from '../../data/mockPortalData';
+import { useAuth } from '../../context/useAuth';
+import useAsyncFetch from '../../hooks/useAsyncFetch';
+import {
+  fetchClasses,
+  fetchDepartments,
+  fetchStaff,
+  fetchSubjects,
+} from '../../services/adminService';
+import AcademicReportsSection from './admin/AcademicReportsSection';
+import AdminOverviewSection from './admin/AdminOverviewSection';
+import AdminSettingsSection from './admin/AdminSettingsSection';
+import AttendanceReportsSection from './admin/AttendanceReportsSection';
+import ClassManagementSection from './admin/ClassManagementSection';
+import DepartmentManagementSection from './admin/DepartmentManagementSection';
+import StaffAssignmentSection from './admin/StaffAssignmentSection';
+import StaffManagementSection from './admin/StaffManagementSection';
+import StudentManagementSection from './admin/StudentManagementSection';
+import SubjectManagementSection from './admin/SubjectManagementSection';
 
 const ADMIN_NAV = [
-  { id: 'overview', label: 'Campus Overview', icon: LayoutDashboard },
-  { id: 'departments', label: 'Departments', icon: Building2 },
-  { id: 'analytics', label: 'Attendance Analytics', icon: TrendingUp },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'students', label: 'Student Management', icon: GraduationCap },
+  { id: 'staff', label: 'Staff Management', icon: UserCheck },
+  { id: 'departments', label: 'Department Management', icon: Building2 },
+  { id: 'subjects', label: 'Subject Management', icon: BookOpen },
+  { id: 'classes', label: 'Class Management', icon: Layers },
+  { id: 'assignments', label: 'Staff Assignments', icon: Link2 },
+  { id: 'attendance-reports', label: 'Attendance Reports', icon: ClipboardCheck },
+  { id: 'academic-reports', label: 'Academic Reports', icon: Award },
+  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'logout', label: 'Logout', icon: LogOut, isLogout: true, dividerBefore: true },
 ];
 
+const SECTION_META = {
+  dashboard: {
+    title: 'Admin Dashboard',
+    subtitle: 'Campus-wide statistics and management overview',
+  },
+  students: {
+    title: 'Student Management',
+    subtitle: 'Enroll, search, filter, and manage student accounts',
+  },
+  staff: {
+    title: 'Staff Management',
+    subtitle: 'Register faculty and assign academic departments',
+  },
+  departments: {
+    title: 'Department Management',
+    subtitle: 'Create and oversee institutional departments',
+  },
+  subjects: {
+    title: 'Subject Management',
+    subtitle: 'Manage curriculum subjects, codes, and credits',
+  },
+  classes: {
+    title: 'Class Management',
+    subtitle: 'Configure year, semester, section, and advisors',
+  },
+  assignments: {
+    title: 'Staff Assignments',
+    subtitle: 'Map faculty members to subjects and classes',
+  },
+  'attendance-reports': {
+    title: 'Attendance Reports',
+    subtitle: 'Institutional attendance logs and filtering',
+  },
+  'academic-reports': {
+    title: 'Academic Reports',
+    subtitle: 'Examination marks and performance insights',
+  },
+  settings: {
+    title: 'Portal Settings',
+    subtitle: 'Account security and user access control',
+  },
+};
+
 /**
- * Admin/Registrar dashboard placeholder view for institutional oversight.
+ * Complete Admin Dashboard & College Management System connected to MongoDB Atlas APIs.
  */
 function AdminDashboard() {
-  const [activeNav, setActiveNav] = useState('overview');
-  const [noticeModalOpen, setNoticeModalOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState('dashboard');
+  const { user } = useAuth();
 
-  const deptColumns = [
-    { key: 'code', header: 'Code', cellClassName: 'font-semibold text-oxford' },
-    { key: 'name', header: 'Department Name' },
-    { key: 'students', header: 'Students' },
-    { key: 'faculty', header: 'Faculty' },
-    {
-      key: 'avgAttendance',
-      header: 'Avg. Attendance',
-      cellClassName: 'font-semibold text-oxford',
-    },
-    {
-      key: 'status',
-      header: 'Compliance',
-      render: (row) => (
-        <Badge variant={row.status === 'Optimal' ? 'success' : 'warning'} dot>
-          {row.status}
-        </Badge>
-      ),
-    },
-  ];
+  const fetchLookups = useCallback(async () => {
+    const [deptRes, staffRes, subjectRes, classRes] = await Promise.all([
+      fetchDepartments({ limit: 100 }),
+      fetchStaff({ limit: 100 }),
+      fetchSubjects({ limit: 100 }),
+      fetchClasses({ limit: 100 }),
+    ]);
+    return {
+      departments: deptRes.data || [],
+      staffList: staffRes.data || [],
+      subjects: subjectRes.data || [],
+      classes: classRes.data || [],
+    };
+  }, []);
 
-  const showOverview = activeNav === 'overview';
-  const showAnalytics = activeNav === 'overview' || activeNav === 'analytics';
-  const showDepartments = activeNav === 'overview' || activeNav === 'departments';
+  const { data: lookups, reload: loadLookups } = useAsyncFetch(
+    fetchLookups,
+    'Failed to load lookup data.'
+  );
+
+  const departments = useMemo(() => lookups?.departments || [], [lookups]);
+  const staffList = useMemo(() => lookups?.staffList || [], [lookups]);
+  const subjects = useMemo(() => lookups?.subjects || [], [lookups]);
+  const classes = useMemo(() => lookups?.classes || [], [lookups]);
+
+  const staffOptions = useMemo(
+    () =>
+      staffList.map((s) => ({
+        value: s._id,
+        label: `${s.employeeId} — ${s.user?.name || 'Faculty'}`,
+      })),
+    [staffList]
+  );
+
+  const subjectOptions = useMemo(
+    () =>
+      subjects.map((sub) => ({
+        value: sub._id,
+        label: `${sub.subjectCode} — ${sub.subjectName}`,
+      })),
+    [subjects]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: c._id,
+        label: `${c.department?.code || ''} Yr ${c.year} • Sem ${c.semester} • Sec ${c.section} (${c.batch})`,
+      })),
+    [classes]
+  );
+
+  const meta = SECTION_META[activeNav] || SECTION_META.dashboard;
 
   return (
     <DashboardLayout
       roleLabel="Admin"
-      pageTitle="Institutional Administration"
-      pageSubtitle={ADMIN_OVERVIEW.profile.office}
+      pageTitle={meta.title}
+      pageSubtitle={meta.subtitle}
       user={{
-        name: ADMIN_OVERVIEW.profile.name,
-        identifier: ADMIN_OVERVIEW.profile.adminId,
+        name: user?.name || 'Administrator',
+        identifier: user?.email || '',
         meta: 'Academic Governance',
       }}
       navItems={ADMIN_NAV}
       activeNavId={activeNav}
       onSelectNav={setActiveNav}
+      hideBottomSignOut
     >
-      <Card
-        className="border-l-4 border-l-gold"
-        padded={false}
-        bodyClassName="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold-dark">
-            Phase 2 Admin Placeholder
-          </p>
-          <h2 className="mt-0.5 font-serif text-xl font-bold text-oxford">
-            Campus Governance Console
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Monitor department-wide attendance compliance, faculty submission
-            rates, and institutional announcements.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          leftIcon={Megaphone}
-          onClick={() => setNoticeModalOpen(true)}
-        >
-          Publish Circular
-        </Button>
-      </Card>
-
-      {showOverview && <KpiGrid items={ADMIN_OVERVIEW.kpis} />}
-
-      {showAnalytics && (
-        <Card
-          title="Department Attendance Comparison"
-          subtitle="Campus attendance rate across core academic departments"
-        >
-          <div className="h-68 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={ADMIN_OVERVIEW.departmentStats}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="dept" stroke="#64748B" fontSize={12} />
-                <YAxis domain={[60, 100]} stroke="#64748B" fontSize={12} unit="%" />
-                <Tooltip />
-                <Bar dataKey="rate" fill="#C5A059" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
+      {activeNav === 'dashboard' && (
+        <AdminOverviewSection onNavigate={setActiveNav} />
       )}
-
-      {showDepartments && (
-        <Card
-          title="Departmental Summary Directory"
-          subtitle="Enrollment and attendance overview (placeholder metrics)"
-        >
-          <Table columns={deptColumns} data={ADMIN_OVERVIEW.departments} />
-        </Card>
+      {activeNav === 'students' && (
+        <StudentManagementSection
+          departments={departments}
+          classes={classes}
+          onDataChanged={loadLookups}
+        />
       )}
-
-      <Modal
-        isOpen={noticeModalOpen}
-        onClose={() => setNoticeModalOpen(false)}
-        title="Publish Campus Circular (UI Preview)"
-        description="Draft an institutional notice for students and faculty."
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setNoticeModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={() => setNoticeModalOpen(false)}>
-              Save Preview Notice
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <Input label="Circular Title" placeholder="e.g., End-Semester Attendance Freeze Date" />
-          <Input label="Target Audience" placeholder="All Departments • Students & Faculty" />
-        </div>
-      </Modal>
+      {activeNav === 'staff' && (
+        <StaffManagementSection
+          departments={departments}
+          onDataChanged={loadLookups}
+        />
+      )}
+      {activeNav === 'departments' && (
+        <DepartmentManagementSection
+          staffOptions={staffOptions}
+          onDataChanged={loadLookups}
+        />
+      )}
+      {activeNav === 'subjects' && (
+        <SubjectManagementSection
+          departments={departments}
+          onDataChanged={loadLookups}
+        />
+      )}
+      {activeNav === 'classes' && (
+        <ClassManagementSection
+          departments={departments}
+          staffOptions={staffOptions}
+          onDataChanged={loadLookups}
+        />
+      )}
+      {activeNav === 'assignments' && (
+        <StaffAssignmentSection
+          staffOptions={staffOptions}
+          subjectOptions={subjectOptions}
+          classOptions={classOptions}
+        />
+      )}
+      {activeNav === 'attendance-reports' && (
+        <AttendanceReportsSection
+          subjectOptions={subjectOptions}
+          classOptions={classOptions}
+        />
+      )}
+      {activeNav === 'academic-reports' && (
+        <AcademicReportsSection subjectOptions={subjectOptions} />
+      )}
+      {activeNav === 'settings' && <AdminSettingsSection />}
     </DashboardLayout>
   );
 }

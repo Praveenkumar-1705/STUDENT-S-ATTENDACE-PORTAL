@@ -23,7 +23,7 @@ const createStudentValidator = [
     .isMongoId()
     .withMessage('Valid department ID is required'),
   body('class')
-    .optional({ values: 'null' })
+    .optional({ values: 'falsy' })
     .isMongoId()
     .withMessage('Valid class ID is required'),
   body('year')
@@ -72,7 +72,7 @@ const updateStudentValidator = [
     .isMongoId()
     .withMessage('Valid department ID is required'),
   body('class')
-    .optional({ values: 'null' })
+    .optional({ values: 'falsy' })
     .isMongoId()
     .withMessage('Valid class ID is required'),
   body('year')

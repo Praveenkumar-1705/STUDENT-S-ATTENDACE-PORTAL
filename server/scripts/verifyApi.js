@@ -56,39 +56,21 @@ async function runApiVerification() {
     assert.strictEqual(unauth.status, 401);
     console.log('[PASS] Unauthenticated GET /api/students -> 401');
 
-    // 2. Register bootstrap admin (if DB has no admin yet) or create temporary test admin
-    const existingAdmins = await User.countDocuments({ role: 'admin' });
-    let adminToken;
-    if (existingAdmins === 0) {
-      const reg = await apiRequest('/auth/register', {
-        method: 'POST',
-        body: {
-          name: 'API Test Admin',
-          email: 'api.admin@vignan-test.local',
-          password: 'Password123!',
-          role: 'admin',
-        },
-      });
-      assert.strictEqual(reg.status, 201);
-      cleanup.adminId = reg.data.data.user._id;
-      adminToken = reg.data.data.token;
-      console.log('[PASS] POST /api/auth/register (bootstrap admin) -> 201');
-    } else {
-      const tempAdmin = await User.create({
-        name: 'API Test Admin',
-        email: 'api.admin@vignan-test.local',
-        password: 'Password123!',
-        role: 'admin',
-      });
-      cleanup.adminId = tempAdmin._id;
-      const login = await apiRequest('/auth/login', {
-        method: 'POST',
-        body: { email: 'api.admin@vignan-test.local', password: 'Password123!' },
-      });
-      assert.strictEqual(login.status, 200);
-      adminToken = login.data.data.token;
-      console.log('[PASS] POST /api/auth/login (admin) -> 200');
-    }
+    // 2. Create temporary test admin (matching seed:admin) and authenticate via /api/auth/login
+    const tempAdmin = await User.create({
+      name: 'API Test Admin',
+      email: 'api.admin@vignan-test.local',
+      password: 'Password123!',
+      role: 'admin',
+    });
+    cleanup.adminId = tempAdmin._id;
+    const login = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: 'api.admin@vignan-test.local', password: 'Password123!' },
+    });
+    assert.strictEqual(login.status, 200);
+    const adminToken = login.data.data.token;
+    console.log('[PASS] POST /api/auth/login (admin) -> 200');
 
     const me = await apiRequest('/auth/me', { token: adminToken });
     assert.strictEqual(me.status, 200);
