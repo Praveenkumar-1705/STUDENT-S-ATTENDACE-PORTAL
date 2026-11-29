@@ -13,6 +13,7 @@ Vignan's Students Portal — Full-stack MERN academic & attendance management po
 - **Phase 2**: University-themed responsive UI (`Oxford Navy` & `Champagne Gold`), reusable UI component library (`Button`, `Input`, `Card`, `Badge`, `Table`, `Modal`), Landing Page, multi-role Login Page, `DashboardLayout`, and Student/Staff/Admin dashboard placeholders.
 - **Phase 3**: Complete MongoDB Atlas database (`vignans_students_portal`) with 9 Mongoose models (`Users`, `Students`, `Staff`, `Departments`, `Subjects`, `Classes`, `Attendance`, `Marks`, `StaffAssignments`), unique & compound indexes, schema validation, and multi-document ACID transaction services.
 - **Phase 4**: Scalable Express.js MVC REST API (`/api/auth`, `/api/students`, `/api/staff`, `/api/admin`, `/api/subjects`, `/api/departments`, `/api/classes`, `/api/attendance`, `/api/marks`) with JWT + RBAC authentication, `express-validator` validation, pagination & filtering, centralized error handling, and MongoDB aggregation dashboard analytics.
+- **Phase 5**: Security-critical JWT & RBAC authentication: college email / rollNumber / employeeId login, bcrypt password hashing (cost 12), secure HTTP-only cookies + double-submit CSRF protection, login brute-force rate limiting, inactive account checks, single-use expiring password reset tokens, strict backend resource/assignment ownership verification, and frontend `AuthContext` + `ProtectedRoute` integration.
 
 ## Local Setup
 

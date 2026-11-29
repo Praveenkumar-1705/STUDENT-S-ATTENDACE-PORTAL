@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 
 const registerValidator = [
   body('name')
@@ -20,11 +20,13 @@ const registerValidator = [
 ];
 
 const loginValidator = [
-  body('email')
-    .trim()
-    .isEmail()
-    .withMessage('Valid email is required')
-    .normalizeEmail(),
+  body().custom((payload) => {
+    const idValue = payload.identifier || payload.email;
+    if (!idValue || typeof idValue !== 'string' || !idValue.trim()) {
+      throw new Error('College email, roll number, or employee ID is required');
+    }
+    return true;
+  }),
   body('password').notEmpty().withMessage('Password is required'),
 ];
 
@@ -35,8 +37,30 @@ const changePasswordValidator = [
     .withMessage('New password must be at least 6 characters'),
 ];
 
+const forgotPasswordValidator = [
+  body().custom((payload) => {
+    const idValue = payload.identifier || payload.email;
+    if (!idValue || typeof idValue !== 'string' || !idValue.trim()) {
+      throw new Error('College email, roll number, or employee ID is required');
+    }
+    return true;
+  }),
+];
+
+const resetPasswordValidator = [
+  param('token')
+    .trim()
+    .isLength({ min: 32, max: 128 })
+    .withMessage('Valid password reset token is required'),
+  body('newPassword')
+    .isLength({ min: 6, max: 128 })
+    .withMessage('New password must be at least 6 characters'),
+];
+
 module.exports = {
   registerValidator,
   loginValidator,
   changePasswordValidator,
+  forgotPasswordValidator,
+  resetPasswordValidator,
 };

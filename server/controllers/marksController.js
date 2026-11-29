@@ -50,12 +50,6 @@ const listMarks = asyncHandler(async (req, res) => {
 });
 
 const recordMarks = asyncHandler(async (req, res) => {
-  const staffId = await assertStaffSubjectAuthorization(
-    req,
-    req.body.subject,
-    req.body.enteredBy
-  );
-
   const entries =
     Array.isArray(req.body.entries) && req.body.entries.length > 0
       ? req.body.entries
@@ -66,6 +60,12 @@ const recordMarks = asyncHandler(async (req, res) => {
             remarks: req.body.remarks || '',
           },
         ];
+
+  const staffId = await assertStaffSubjectAuthorization(req, {
+    subjectId: req.body.subject,
+    studentIds: entries.map((entry) => entry.studentId),
+    explicitStaffId: req.body.enteredBy,
+  });
 
   const inserted = await recordBulkMarks({
     subjectId: req.body.subject,
@@ -88,7 +88,10 @@ const updateMarks = asyncHandler(async (req, res) => {
     throw new AppError('Mark record not found', 404);
   }
 
-  await assertStaffSubjectAuthorization(req, existing.subject);
+  await assertStaffSubjectAuthorization(req, {
+    subjectId: existing.subject,
+    studentIds: [existing.student],
+  });
 
   const updates = pickFields(req.body, [
     'marksObtained',

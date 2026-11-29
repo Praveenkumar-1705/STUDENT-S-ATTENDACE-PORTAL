@@ -19,7 +19,8 @@ function extractToken(req) {
 }
 
 /**
- * Verifies JWT, loads active user, and attaches req.user (plus req.studentProfile / req.staffProfile).
+ * Verifies JWT, checks active account & password-change timestamp,
+ * and attaches req.user plus req.studentProfile / req.staffProfile.
  */
 const protect = asyncHandler(async (req, res, next) => {
   const token = extractToken(req);
@@ -32,7 +33,7 @@ const protect = asyncHandler(async (req, res, next) => {
   }
 
   const decoded = jwt.verify(token, env.jwtSecret);
-  const user = await User.findById(decoded.id);
+  const user = await User.findById(decoded.id).select('+passwordChangedAt');
 
   if (!user) {
     throw new AppError('User account no longer exists.', 401);
@@ -40,6 +41,10 @@ const protect = asyncHandler(async (req, res, next) => {
 
   if (!user.isActive) {
     throw new AppError('User account is deactivated. Contact administrator.', 403);
+  }
+
+  if (user.changedPasswordAfter(decoded.iat)) {
+    throw new AppError('Password was changed recently. Please log in again.', 401);
   }
 
   req.user = user;
@@ -74,29 +79,7 @@ function authorize(...allowedRoles) {
   };
 }
 
-/**
- * Optional auth middleware for bootstrap registration (attaches req.user if a valid token is present).
- */
-const optionalAuth = asyncHandler(async (req, res, next) => {
-  const token = extractToken(req);
-  if (!token || !env.jwtSecret) {
-    return next();
-  }
-
-  try {
-    const decoded = jwt.verify(token, env.jwtSecret);
-    const user = await User.findById(decoded.id);
-    if (user && user.isActive) {
-      req.user = user;
-    }
-  } catch {
-    // Ignore invalid optional tokens; route handler enforces rules
-  }
-  return next();
-});
-
 module.exports = {
   protect,
   authorize,
-  optionalAuth,
 };

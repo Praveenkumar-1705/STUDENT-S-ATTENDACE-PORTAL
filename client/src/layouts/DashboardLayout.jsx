@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   ChevronRight,
@@ -10,12 +10,7 @@ import {
 } from 'lucide-react';
 import BrandLogo from '../components/common/BrandLogo';
 import { Badge, Button, Modal } from '../components/ui';
-
-const ROLE_LINKS = [
-  { label: 'Student View', to: '/dashboard/student' },
-  { label: 'Staff View', to: '/dashboard/staff' },
-  { label: 'Admin View', to: '/dashboard/admin' },
-];
+import { useAuth } from '../context/useAuth';
 
 const SAMPLE_NOTICES = [
   {
@@ -47,6 +42,16 @@ function DashboardLayout({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
+  const { user: authUser, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const displayName = authUser?.name || user?.name;
+  const displayIdentifier = authUser?.email || user?.identifier;
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col justify-between bg-oxford text-white">
@@ -105,31 +110,6 @@ function DashboardLayout({
               );
             })}
           </nav>
-
-          {/* Role Preview Switcher */}
-          <div className="mt-8 border-t border-white/10 pt-5">
-            <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              Switch Role Preview
-            </p>
-            <div className="mt-2.5 space-y-1">
-              {ROLE_LINKS.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) =>
-                    `block rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                      isActive
-                        ? 'bg-white/15 text-gold-light font-semibold'
-                        : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-                    }`
-                  }
-                >
-                  {link.label}
-                </NavLink>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
@@ -137,33 +117,32 @@ function DashboardLayout({
       <div className="border-t border-white/10 p-4">
         <div className="rounded-xl bg-oxford-dark/70 p-3.5 border border-white/10">
           <p className="truncate text-sm font-semibold text-white">
-            {user?.name}
+            {displayName}
           </p>
-          <p className="truncate text-xs text-gold-light">{user?.identifier}</p>
+          <p className="truncate text-xs text-gold-light">{displayIdentifier}</p>
           <p className="mt-0.5 truncate text-[11px] text-slate-400">
             {user?.meta}
           </p>
         </div>
 
-        <Link
-          to="/login"
-          className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-gold/50 hover:text-gold"
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-gold/50 hover:text-gold"
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
-        </Link>
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen flex bg-alabaster text-slate-deep">
-      {/* Desktop Fixed Sidebar */}
       <aside className="hidden w-68 shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{renderSidebarContent()}</div>
       </aside>
 
-      {/* Mobile Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
@@ -176,9 +155,7 @@ function DashboardLayout({
         </div>
       )}
 
-      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Navigation Bar */}
         <header className="sticky top-0 z-30 flex h-18 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -234,7 +211,6 @@ function DashboardLayout({
           </div>
         </header>
 
-        {/* Main Workspace Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl space-y-6">{children}</div>
         </main>
@@ -244,7 +220,7 @@ function DashboardLayout({
         isOpen={noticesOpen}
         onClose={() => setNoticesOpen(false)}
         title="Institutional Notices"
-        description="Recent academic announcements (placeholder preview)"
+        description="Recent academic announcements"
         footer={
           <Button variant="navy" onClick={() => setNoticesOpen(false)}>
             Close

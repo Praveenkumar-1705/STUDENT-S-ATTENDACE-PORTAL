@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const { Staff, Student, User } = require('../models');
@@ -13,17 +14,27 @@ function signAccessToken(user) {
 }
 
 function getCookieOptions() {
+  const isProd = env.nodeEnv === 'production';
   return {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.nodeEnv === 'production',
+    sameSite: isProd ? 'strict' : 'lax',
+    secure: isProd,
+    path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };
+}
+
+function getClearCookieOptions() {
+  const { maxAge: _maxAge, ...clearOpts } = getCookieOptions();
+  return clearOpts;
 }
 
 function sanitizeUser(userDoc) {
   const obj = typeof userDoc.toObject === 'function' ? userDoc.toObject() : { ...userDoc };
   delete obj.password;
+  delete obj.passwordChangedAt;
+  delete obj.passwordResetTokenHash;
+  delete obj.passwordResetExpiresAt;
   return obj;
 }
 
@@ -43,21 +54,32 @@ async function getRoleProfile(user) {
 }
 
 /**
- * Registers a user. Only an authenticated admin may create accounts once an initial admin exists.
+ * Resolves a User document (with password hash) by email, rollNumber, or employeeId.
  */
-async function registerAccount({ name, email, password, role = 'student' }, actorUser) {
-  const adminCount = await User.countDocuments({ role: 'admin' });
-  const isBootstrapAdmin = adminCount === 0 && role === 'admin';
+async function resolveUserByIdentifier(identifier) {
+  const trimmed = String(identifier || '').trim();
+  if (!trimmed) return null;
 
-  if (!isBootstrapAdmin) {
-    if (!actorUser || actorUser.role !== 'admin') {
-      throw new AppError(
-        'Only administrators can register new portal accounts.',
-        403
-      );
-    }
+  if (trimmed.includes('@')) {
+    return User.findOne({ email: trimmed.toLowerCase() }).select('+password');
   }
 
+  const upper = trimmed.toUpperCase();
+  const [student, staff] = await Promise.all([
+    Student.findOne({ rollNumber: upper }).select('user').lean(),
+    Staff.findOne({ employeeId: upper }).select('user').lean(),
+  ]);
+
+  const linkedUserId = student?.user || staff?.user;
+  if (!linkedUserId) return null;
+
+  return User.findById(linkedUserId).select('+password');
+}
+
+/**
+ * Admin-only user account creation.
+ */
+async function registerAccount({ name, email, password, role = 'student' }) {
   const user = await User.create({
     name,
     email,
@@ -65,17 +87,17 @@ async function registerAccount({ name, email, password, role = 'student' }, acto
     role,
   });
 
-  const token = signAccessToken(user);
-  return {
-    user: sanitizeUser(user),
-    token,
-  };
+  return sanitizeUser(user);
 }
 
-async function authenticateCredentials({ email, password }) {
-  const user = await User.findOne({ email: String(email).toLowerCase().trim() }).select('+password');
+/**
+ * Authenticates a user by email or student rollNumber / staff employeeId.
+ * Role is always read from the database record, never from client input.
+ */
+async function authenticateCredentials({ identifier, email, password }) {
+  const user = await resolveUserByIdentifier(identifier || email);
   if (!user) {
-    throw new AppError('Invalid email or password', 401);
+    throw new AppError('Invalid credentials', 401);
   }
 
   if (!user.isActive) {
@@ -84,7 +106,7 @@ async function authenticateCredentials({ email, password }) {
 
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
-    throw new AppError('Invalid email or password', 401);
+    throw new AppError('Invalid credentials', 401);
   }
 
   const token = signAccessToken(user);
@@ -97,11 +119,61 @@ async function authenticateCredentials({ email, password }) {
   };
 }
 
+/**
+ * Generates a single-use expiring password reset token for an active user.
+ */
+async function requestPasswordReset(identifier) {
+  const user = await resolveUserByIdentifier(identifier);
+  if (!user || !user.isActive) {
+    return { issued: false };
+  }
+
+  const rawToken = user.createPasswordResetToken(15);
+  await user.save({ validateBeforeSave: false });
+
+  return {
+    issued: true,
+    userId: user._id,
+    email: user.email,
+    rawToken,
+  };
+}
+
+/**
+ * Verifies a single-use reset token, updates the password, and invalidates prior sessions.
+ */
+async function resetPasswordWithToken({ rawToken, newPassword }) {
+  const tokenHash = crypto
+    .createHash('sha256')
+    .update(String(rawToken || ''))
+    .digest('hex');
+
+  const user = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpiresAt: { $gt: new Date() },
+    isActive: true,
+  }).select('+passwordResetTokenHash +passwordResetExpiresAt');
+
+  if (!user) {
+    throw new AppError('Invalid or expired password reset token.', 400);
+  }
+
+  user.password = newPassword;
+  user.passwordResetTokenHash = null;
+  user.passwordResetExpiresAt = null;
+  await user.save();
+
+  return sanitizeUser(user);
+}
+
 module.exports = {
   signAccessToken,
   getCookieOptions,
+  getClearCookieOptions,
   sanitizeUser,
   getRoleProfile,
   registerAccount,
   authenticateCredentials,
+  requestPasswordReset,
+  resetPasswordWithToken,
 };

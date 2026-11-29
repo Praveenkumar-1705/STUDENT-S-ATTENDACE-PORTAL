@@ -1,68 +1,94 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
-  GraduationCap,
   HelpCircle,
   Lock,
   Mail,
-  Shield,
-  UserCheck,
 } from 'lucide-react';
 import BrandLogo from '../components/common/BrandLogo';
 import { Badge, Button, Card, Input, Modal } from '../components/ui';
+import { useAuth } from '../context/useAuth';
+import { forgotPasswordRequest } from '../services/authService';
 
-const ROLE_CONFIG = {
-  student: {
-    label: 'Student',
-    icon: GraduationCap,
-    placeholderId: '221FA04108 or student@vignan.ac.in',
-    idLabel: 'Registration Number / University Email',
-    description: 'Access your attendance ledger, enrolled courses, and timetable.',
-  },
-  staff: {
-    label: 'Staff',
-    icon: UserCheck,
-    placeholderId: 'VFSTR-FAC-218 or faculty@vignan.ac.in',
-    idLabel: 'Employee ID / Faculty Email',
-    description: 'Mark class rosters, review assigned sections, and track alerts.',
-  },
-  admin: {
-    label: 'Admin',
-    icon: Shield,
-    placeholderId: 'REG-ADMIN-01 or registrar@vignan.ac.in',
-    idLabel: 'Administrator ID / Official Email',
-    description: 'Oversee campus-wide attendance metrics, departments, and notices.',
-  },
+const ROLE_HINTS = {
+  student: 'Sign in with your college email or Student Roll Number (e.g., 221FA04108).',
+  staff: 'Sign in with your college email or Staff Employee ID (e.g., VFSTR-FAC-218).',
+  admin: 'Sign in with your Administrator college email.',
 };
 
-const VALID_ROLES = new Set(['student', 'staff', 'admin']);
-
 /**
- * Responsive multi-role login interface (UI preview only; no live authentication in Phase 2).
+ * Secure portal login page.
+ * Role is strictly determined by the backend from the verified database user record.
  */
 function LoginPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user, isAuthenticated, login } = useAuth();
 
-  const paramRole = searchParams.get('role');
-  const activeRole = VALID_ROLES.has(paramRole) ? paramRole : 'student';
-  const config = ROLE_CONFIG[activeRole];
+  const hintKey = searchParams.get('role');
+  const hintMessage =
+    ROLE_HINTS[hintKey] ||
+    'Sign in with your college email, Student Roll Number, or Staff Employee ID.';
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleRoleSelect = (role) => {
-    setSearchParams({ role });
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetSubmitting, setResetSubmitting] = useState(false);
+  const [resetStatus, setResetStatus] = useState('');
+
+  if (isAuthenticated && user) {
+    return <Navigate to={`/dashboard/${user.role}`} replace />;
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setErrorMsg('');
+    setSubmitting(true);
+
+    try {
+      const result = await login({ identifier, password });
+      const resolvedRole = result?.user?.role || 'student';
+      navigate(`/dashboard/${resolvedRole}`, { replace: true });
+    } catch (err) {
+      setErrorMsg(
+        err?.response?.data?.message ||
+          err.message ||
+          'Authentication failed. Please check your credentials.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSubmit = (event) => {
+  const handleForgotPassword = async (event) => {
     event.preventDefault();
-    navigate(`/dashboard/${activeRole}`);
+    setResetSubmitting(true);
+    setResetStatus('');
+
+    try {
+      const res = await forgotPasswordRequest(resetIdentifier);
+      setResetStatus(
+        res?.message ||
+          'If a matching active account exists, a password reset token has been generated.'
+      );
+      setResetIdentifier('');
+    } catch (err) {
+      setResetStatus(
+        err?.response?.data?.message || 'Unable to process password reset request.'
+      );
+    } finally {
+      setResetSubmitting(false);
+    }
   };
 
   return (
@@ -76,7 +102,7 @@ function LoginPage() {
             <BrandLogo variant="light" />
           </Link>
           <Badge variant="gold" className="bg-gold/20 text-gold-light border-gold/40">
-            Phase 2 UI
+            JWT + RBAC
           </Badge>
         </div>
 
@@ -88,16 +114,15 @@ function LoginPage() {
             Welcome back to Vignan&apos;s Academic Workspace.
           </h1>
           <p className="text-sm leading-relaxed text-slate-300">
-            Select your institutional role to preview the dedicated portal
-            experience. Authentication and database verification will be
-            integrated in the next phase.
+            Your role and permissions are verified securely on the server using
+            HTTP-only JWT cookies and CSRF protection.
           </p>
 
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5">
+          <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-gold">
-              Active Selection: {config.label} Portal
+              Credential Guidance
             </p>
-            <p className="text-sm text-slate-200">{config.description}</p>
+            <p className="text-sm text-slate-200">{hintMessage}</p>
           </div>
         </div>
 
@@ -113,7 +138,6 @@ function LoginPage() {
       {/* Right Login Card */}
       <main className="flex flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
         <div className="mx-auto w-full max-w-md space-y-6">
-          {/* Mobile Header */}
           <div className="flex items-center justify-between lg:hidden">
             <Link to="/">
               <BrandLogo variant="dark" />
@@ -127,62 +151,44 @@ function LoginPage() {
             </Link>
           </div>
 
-          <Card className="p-0" padded={false}>
+          <Card padded={false}>
             <div className="border-b border-slate-100 px-6 py-5 sm:px-8">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif text-2xl font-bold text-oxford">
                   Portal Sign In
                 </h2>
-                <Badge variant="navy">{config.label}</Badge>
+                <Badge variant="navy">Secure Auth</Badge>
               </div>
-              <p className="mt-1 text-sm text-slate-500">
-                Choose your role and proceed to the dashboard preview.
-              </p>
-
-              {/* Role Selector Tabs */}
-              <div
-                className="mt-5 grid grid-cols-3 gap-1.5 rounded-xl bg-alabaster p-1 border border-slate-200/70"
-                role="tablist"
-                aria-label="Select portal role"
-              >
-                {Object.entries(ROLE_CONFIG).map(([key, item]) => {
-                  const Icon = item.icon;
-                  const isActive = activeRole === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => handleRoleSelect(key)}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                        isActive
-                          ? 'bg-oxford text-gold shadow-sm'
-                          : 'text-slate-600 hover:text-oxford'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="mt-1.5 text-sm text-slate-500">{hintMessage}</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 px-6 py-6 sm:px-8">
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
               <Input
-                label={config.idLabel}
+                label="College Email / Roll Number / Employee ID"
                 leftIcon={Mail}
-                placeholder={config.placeholderId}
+                required
+                autoComplete="username"
+                placeholder="e.g., 221FA04108 or name@vignan.ac.in"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                helperText="UI preview mode: leave blank or enter any sample ID."
               />
 
               <Input
                 label="Password"
                 type={showPassword ? 'text' : 'password'}
                 leftIcon={Lock}
+                required
+                autoComplete="current-password"
                 placeholder="Enter your portal password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -203,72 +209,68 @@ function LoginPage() {
               />
 
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <label className="inline-flex items-center gap-2 text-slate-600">
-                  <input
-                    type="checkbox"
-                    defaultChecked
-                    className="h-4 w-4 rounded border-slate-300 text-oxford focus:ring-gold"
-                  />
-                  Keep session active
-                </label>
+                <span className="text-slate-500">HTTP-only cookie session</span>
                 <button
                   type="button"
-                  onClick={() => setHelpOpen(true)}
+                  onClick={() => {
+                    setResetStatus('');
+                    setResetModalOpen(true);
+                  }}
                   className="inline-flex items-center gap-1 font-medium text-oxford hover:text-gold-dark"
                 >
                   <HelpCircle className="h-3.5 w-3.5" />
-                  Need help?
+                  Forgot password?
                 </button>
               </div>
 
-              <Button type="submit" variant="primary" size="lg" fullWidth>
-                Sign In to {config.label} Dashboard
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                disabled={submitting}
+              >
+                {submitting ? 'Signing In...' : 'Sign In to Portal'}
               </Button>
             </form>
           </Card>
-
-          {/* Direct preview links */}
-          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500">
-            <span>Quick UI Preview:</span>
-            <Link to="/dashboard/student" className="font-semibold text-oxford hover:text-gold-dark">
-              Student
-            </Link>
-            <span>&bull;</span>
-            <Link to="/dashboard/staff" className="font-semibold text-oxford hover:text-gold-dark">
-              Staff
-            </Link>
-            <span>&bull;</span>
-            <Link to="/dashboard/admin" className="font-semibold text-oxford hover:text-gold-dark">
-              Admin
-            </Link>
-          </div>
         </div>
       </main>
 
       <Modal
-        isOpen={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        title="Credential & Portal Assistance"
-        description="Institutional helpdesk guidance"
-        footer={
-          <Button variant="navy" onClick={() => setHelpOpen(false)}>
-            Understood
-          </Button>
-        }
+        isOpen={resetModalOpen}
+        onClose={() => setResetModalOpen(false)}
+        title="Reset Portal Password"
+        description="Request a single-use expiring password reset token"
       >
-        <div className="space-y-3 text-slate-600">
-          <p>
-            For official password resets, contact the Academic Systems Cell at{' '}
-            <span className="font-semibold text-oxford">
-              portal-support@vignan.ac.in
-            </span>{' '}
-            with your Registration or Employee ID.
-          </p>
-          <p className="rounded-xl bg-alabaster p-3 text-xs text-slate-500 border border-slate-200">
-            Note: In Phase 2, authentication is mocked for UI navigation. Click
-            &ldquo;Sign In&rdquo; directly to preview the selected role dashboard.
-          </p>
-        </div>
+        <form onSubmit={handleForgotPassword} className="space-y-4">
+          {resetStatus && (
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{resetStatus}</span>
+            </div>
+          )}
+
+          <Input
+            label="College Email, Roll Number, or Employee ID"
+            required
+            placeholder="e.g., 221FA04108 or user@vignan.ac.in"
+            value={resetIdentifier}
+            onChange={(e) => setResetIdentifier(e.target.value)}
+          />
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setResetModalOpen(false)}
+            >
+              Close
+            </Button>
+            <Button type="submit" variant="navy" disabled={resetSubmitting}>
+              {resetSubmitting ? 'Submitting...' : 'Request Reset'}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

@@ -85,16 +85,6 @@ const getStudentSummary = asyncHandler(async (req, res) => {
 });
 
 const recordAttendance = asyncHandler(async (req, res) => {
-  const staffId = await assertStaffSubjectAuthorization(
-    req,
-    req.body.subject,
-    req.body.staff
-  );
-
-  if (!staffId) {
-    throw new AppError('staff ID is required when recording attendance as admin.', 400);
-  }
-
   const entries =
     Array.isArray(req.body.entries) && req.body.entries.length > 0
       ? req.body.entries
@@ -105,6 +95,17 @@ const recordAttendance = asyncHandler(async (req, res) => {
             remarks: req.body.remarks || '',
           },
         ];
+
+  const staffId = await assertStaffSubjectAuthorization(req, {
+    subjectId: req.body.subject,
+    classId: req.body.class || null,
+    studentIds: entries.map((entry) => entry.studentId),
+    explicitStaffId: req.body.staff,
+  });
+
+  if (!staffId) {
+    throw new AppError('staff ID is required when recording attendance as admin.', 400);
+  }
 
   const inserted = await recordBulkAttendance({
     subjectId: req.body.subject,
@@ -128,7 +129,11 @@ const updateAttendance = asyncHandler(async (req, res) => {
     throw new AppError('Attendance record not found', 404);
   }
 
-  await assertStaffSubjectAuthorization(req, existing.subject);
+  await assertStaffSubjectAuthorization(req, {
+    subjectId: existing.subject,
+    classId: existing.class || null,
+    studentIds: [existing.student],
+  });
 
   const updates = pickFields(req.body, ['status', 'session', 'remarks']);
   const updated = await Attendance.findByIdAndUpdate(req.params.id, updates, {
